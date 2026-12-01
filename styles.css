@@ -24,6 +24,8 @@
   --claude-ink: #C25938;
   --gemini-bg: rgba(59, 130, 246, 0.10);
   --gemini-ink: #2E64D8;
+  --codex-bg: rgba(16, 185, 129, 0.11);
+  --codex-ink: #047857;
   --green: #10B981;
   --danger: #EF4444;
   --shadow: 0 6px 24px rgba(15, 23, 42, 0.042), 0 1px 2px rgba(15, 23, 42, 0.02);
@@ -59,6 +61,8 @@
   --claude-ink: #F2A68C;
   --gemini-bg: rgba(96, 165, 250, 0.18);
   --gemini-ink: #8AB8FF;
+  --codex-bg: rgba(52, 211, 153, 0.17);
+  --codex-ink: #6EE7B7;
   --green: #34D399;
   --danger: #F87171;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
@@ -559,9 +563,63 @@ html, body {
   color: var(--claude-ink);
 }
 
+.model-pill.codex {
+  background: var(--codex-bg);
+  color: var(--codex-ink);
+}
+
 .model-pill.other {
   background: var(--surface-muted);
   color: var(--ink-secondary);
+}
+
+/* Per-event subtle Token pill & metadata row */
+.topic-foot-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.token-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--indigo-soft);
+  color: var(--indigo);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.cat-mini-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--ink-tertiary);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.topic-token-detail {
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--surface-muted);
+  font-size: 11.5px;
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .topic-status {
@@ -1486,6 +1544,29 @@ html, body {
 .model-seg-claude {
   background: linear-gradient(90deg, #F59E6C, #D97757);
   border-radius: 999px;
+}
+
+.model-seg-codex {
+  background: linear-gradient(90deg, #34D399, #059669);
+  border-radius: 999px;
+}
+
+.hl-more-btn {
+  width: 100%;
+  margin-top: 2px;
+  padding: 11px 16px;
+  border-radius: 14px;
+  border: 1px dashed var(--hairline);
+  background: var(--surface);
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hl-more-btn:active {
+  transform: scale(0.985);
 }
 
 .model-legend-row {

@@ -59,9 +59,17 @@ function formatShortDate(dateStr) {
 
 function formatTokens(n) {
   const num = Number(n || 0);
-  if (num >= 1_000_000) return { val: (num / 1_000_000).toFixed(1), unit: 'M' };
-  if (num >= 1_000) return { val: String(Math.round(num / 1_000)), unit: 'k' };
+  if (num >= 1_000_000_000) return { val: (num / 1_000_000_000).toFixed(2), unit: 'B' };
+  if (num >= 10_000_000) return { val: (num / 1_000_000).toFixed(1), unit: 'M' };
+  if (num >= 1_000_000) return { val: (num / 1_000_000).toFixed(2), unit: 'M' };
+  if (num >= 100_000) return { val: String(Math.round(num / 1_000)), unit: 'K' };
+  if (num >= 1_000) return { val: (num / 1_000).toFixed(1), unit: 'K' };
   return { val: String(num), unit: '' };
+}
+
+function formatTokenStr(n) {
+  const t = formatTokens(n);
+  return `${t.val}${t.unit}`;
 }
 
 function showToast(msg) {
@@ -297,6 +305,17 @@ function renderModelPill(modelName) {
       </span>
     `;
   }
+  if (lower.includes('codex') || lower.includes('gpt')) {
+    return `
+      <span class="model-pill codex" title="Codex 对话">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="12 2 20.5 7 20.5 17 12 22 3.5 17 3.5 7 12 2"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+        <span>Codex</span>
+      </span>
+    `;
+  }
   return `<span class="model-pill other">${escapeHtml(modelName)}</span>`;
 }
 
@@ -463,11 +482,31 @@ async function renderTodayView() {
       .map((ev) => {
         const tone = CAT_TONE[ev.category] || 'blue';
         const isWip = ev.status && ev.status !== '已完成';
-        const hasExtra = (ev.outcomes && ev.outcomes.length) || (ev.pitfalls && ev.pitfalls.length);
+        const evTok = ev.tokens && typeof ev.tokens === 'object' ? ev.tokens : null;
+        const evTokTotal = Number(evTok?.total || 0);
+        const hasExtra =
+          (ev.outcomes && ev.outcomes.length) ||
+          (ev.pitfalls && ev.pitfalls.length) ||
+          evTokTotal > 0;
         const bullets = (ev.outcomes || []).map((o) => `<li>${escapeHtml(o)}</li>`).join('');
         const pitfall = (ev.pitfalls || [])[0];
         const models = Array.isArray(ev.models) && ev.models.length ? ev.models : ['Gemini'];
         const modelPillsHtml = models.map(renderModelPill).join('');
+        const tokenPillHtml =
+          evTokTotal > 0
+            ? `<span class="token-pill" title="该事项消耗算力">⚡ ${escapeHtml(formatTokenStr(evTokTotal))}</span>`
+            : '';
+        const catPillHtml = ev.category
+          ? `<span class="cat-mini-pill">${escapeHtml(ev.category)}</span>`
+          : '';
+        const tokenDetailHtml =
+          evTokTotal > 0
+            ? `<div class="topic-token-detail">
+                <span>⚡ Token 消耗：<strong>${escapeHtml(formatTokenStr(evTokTotal))}</strong></span>
+                ${evTok.input ? `<span>输入 ${escapeHtml(formatTokenStr(evTok.input))}</span>` : ''}
+                ${evTok.output ? `<span>· 输出 ${escapeHtml(formatTokenStr(evTok.output))}</span>` : ''}
+              </div>`
+            : '';
 
         return `
           <div class="topic-row" ${hasExtra ? 'data-expandable="1"' : ''}>
@@ -483,10 +522,16 @@ async function renderTodayView() {
                 </div>
                 <p class="topic-desc">${escapeHtml(ev.summary || '')}</p>
                 ${
+                  tokenPillHtml || catPillHtml
+                    ? `<div class="topic-foot-meta">${tokenPillHtml}${catPillHtml}</div>`
+                    : ''
+                }
+                ${
                   hasExtra
                     ? `<div class="topic-extra">
                         ${bullets ? `<ul class="topic-bullets">${bullets}</ul>` : ''}
                         ${pitfall ? `<p class="topic-pitfall">踩坑：${escapeHtml(pitfall)}</p>` : ''}
+                        ${tokenDetailHtml}
                       </div>`
                     : ''
                 }
@@ -907,43 +952,49 @@ function renderStats() {
     })
     .join('');
 
-  // Model Attendance
+  // Model Attendance (supports Codex, Gemini, Claude dynamically)
   const models = s.models && s.models.length ? s.models : [{ model: 'Gemini', count: s.totalEvents }];
   const totalModelUses = models.reduce((acc, m) => acc + m.count, 0) || 1;
+  const codexCount = models.find((m) => m.model.toLowerCase().includes('codex'))?.count || 0;
   const geminiCount = models.find((m) => m.model.toLowerCase().includes('gemini'))?.count || 0;
   const claudeCount = models.find((m) => m.model.toLowerCase().includes('claude'))?.count || 0;
-  const gemPct = Math.round((geminiCount / totalModelUses) * 100);
-  const cldPct = Math.max(claudeCount > 0 ? 10 : 0, 100 - gemPct);
-
-  // Mood Collection
-  const moodChipsHtml = days
-    .filter((d) => d.mood?.label)
-    .map(
-      (d, i) => `
-      <button class="mood-chip c${i % 5}" data-mood-date="${escapeHtml(d.date)}">
-        <span>${escapeHtml(d.mood.emoji || '✨')}</span>
-        <span>${escapeHtml(d.mood.label)}</span>
-      </button>
-    `
-    )
+  const modelSegs = [
+    { key: 'codex', name: 'Codex', count: codexCount, cls: 'model-seg-codex' },
+    { key: 'gemini', name: 'Gemini', count: geminiCount, cls: 'model-seg-gemini' },
+    { key: 'claude', name: 'Claude', count: claudeCount, cls: 'model-seg-claude' },
+  ].filter((x) => x.count > 0);
+  const modelBarHtml = modelSegs
+    .map((m) => `<div class="${m.cls}" style="width:${Math.max(4, Math.round((m.count / totalModelUses) * 100))}%"></div>`)
+    .join('');
+  const modelLegendHtml = modelSegs
+    .map((m) => `<span class="model-stat-item">${renderModelPill(m.name)} <strong>${m.count}</strong> 项</span>`)
     .join('');
 
-  // Colorful Highlight Cards
-  const highlightsHtml = days
-    .filter((d) => d.highlight)
-    .map(
-      (d, i) => `
-      <article class="hl-card t${i % 5}" data-date="${escapeHtml(d.date)}">
-        <div class="hl-emoji" aria-hidden="true">${escapeHtml(d.mood?.emoji || '✨')}</div>
-        <div class="hl-body">
-          <div class="hl-date">${escapeHtml(formatShortDate(d.date))} · ${escapeHtml(d.weekday)}</div>
-          <div class="hl-text">${escapeHtml(d.highlight)}</div>
-        </div>
-        <span style="color:var(--ink-tertiary)">›</span>
-      </article>
-    `
-    )
-    .join('');
+  // Colorful Highlight Cards (show latest 12 initially, expandable for full archive)
+  const allHighlightDays = days.filter((d) => d.highlight);
+  const renderHighlights = (limit) => {
+    const shown = limit ? allHighlightDays.slice(0, limit) : allHighlightDays;
+    return (
+      shown
+        .map(
+          (d, i) => `
+          <article class="hl-card t${i % 5}" data-date="${escapeHtml(d.date)}">
+            <div class="hl-emoji" aria-hidden="true">${escapeHtml(d.mood?.emoji || '✨')}</div>
+            <div class="hl-body">
+              <div class="hl-date">${escapeHtml(formatShortDate(d.date))} · ${escapeHtml(d.weekday)}</div>
+              <div class="hl-text">${escapeHtml(d.highlight)}</div>
+            </div>
+            <span style="color:var(--ink-tertiary)">›</span>
+          </article>
+        `
+        )
+        .join('') +
+      (limit && allHighlightDays.length > limit
+        ? `<button type="button" class="hl-more-btn" id="hl-show-all">展开全部 ${allHighlightDays.length} 天高光</button>`
+        : '')
+    );
+  };
+  const highlightsHtml = renderHighlights(12);
 
   const canvas = $('stats-canvas');
   canvas.innerHTML = `
@@ -1035,12 +1086,10 @@ function renderStats() {
         <span class="section-meta">按事项统计</span>
       </div>
       <div class="model-split-bar">
-        <div class="model-seg-gemini" style="width:${gemPct}%"></div>
-        ${claudeCount > 0 ? `<div class="model-seg-claude" style="width:${cldPct}%"></div>` : ''}
+        ${modelBarHtml}
       </div>
       <div class="model-legend-row">
-        <span class="model-stat-item">${renderModelPill('Gemini')} <strong>${geminiCount}</strong> 项</span>
-        ${claudeCount > 0 ? `<span class="model-stat-item">${renderModelPill('Claude')} <strong>${claudeCount}</strong> 项</span>` : ''}
+        ${modelLegendHtml}
       </div>
     </section>
 
@@ -1075,9 +1124,16 @@ function renderStats() {
   };
   bindLineClicks();
 
-  canvas.querySelectorAll('.hl-card').forEach((card) => {
-    card.addEventListener('click', () => openDay(card.dataset.date));
-  });
+  const bindHlClicks = () => {
+    $('highlights-wall')?.querySelectorAll('.hl-card').forEach((card) => {
+      card.addEventListener('click', () => openDay(card.dataset.date));
+    });
+    $('hl-show-all')?.addEventListener('click', () => {
+      $('highlights-wall').innerHTML = renderHighlights(0);
+      bindHlClicks();
+    });
+  };
+  bindHlClicks();
 }
 
 function switchView(viewName) {
