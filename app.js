@@ -307,12 +307,12 @@ function renderModelPill(modelName) {
   }
   if (lower.includes('codex') || lower.includes('gpt')) {
     return `
-      <span class="model-pill codex" title="Codex 对话">
+      <span class="model-pill codex" title="GPT 对话">
         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <polygon points="12 2 20.5 7 20.5 17 12 22 3.5 17 3.5 7 12 2"/>
           <circle cx="12" cy="12" r="3"/>
         </svg>
-        <span>Codex</span>
+        <span>GPT</span>
       </span>
     `;
   }
@@ -952,14 +952,16 @@ function renderStats() {
     })
     .join('');
 
-  // Model Attendance (supports Codex, Gemini, Claude dynamically)
+  // Model Attendance (supports GPT, Gemini, Claude dynamically)
   const models = s.models && s.models.length ? s.models : [{ model: 'Gemini', count: s.totalEvents }];
   const totalModelUses = models.reduce((acc, m) => acc + m.count, 0) || 1;
-  const codexCount = models.find((m) => m.model.toLowerCase().includes('codex'))?.count || 0;
+  const gptCount = models
+    .filter((m) => m.model.toLowerCase().includes('gpt') || m.model.toLowerCase().includes('codex'))
+    .reduce((acc, m) => acc + m.count, 0);
   const geminiCount = models.find((m) => m.model.toLowerCase().includes('gemini'))?.count || 0;
   const claudeCount = models.find((m) => m.model.toLowerCase().includes('claude'))?.count || 0;
   const modelSegs = [
-    { key: 'codex', name: 'Codex', count: codexCount, cls: 'model-seg-codex' },
+    { key: 'gpt', name: 'GPT', count: gptCount, cls: 'model-seg-codex' },
     { key: 'gemini', name: 'Gemini', count: geminiCount, cls: 'model-seg-gemini' },
     { key: 'claude', name: 'Claude', count: claudeCount, cls: 'model-seg-claude' },
   ].filter((x) => x.count > 0);
