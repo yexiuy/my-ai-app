@@ -1,0 +1,1203 @@
+const STORAGE_KEYS = {
+  CONFIG: 'my_ai_diary_gh_config_v1',
+  INDEX: 'my_ai_diary_index_cache_v1',
+  DAY_PREFIX: 'my_ai_diary_day_v1_',
+  NOTE_PREFIX: 'my_ai_diary_note_v1_',
+  THEME: 'my_ai_diary_theme_v1',
+};
+
+const CAT_TONE = {
+  '智能体工程': 'indigo',
+  '数据看板': 'teal',
+  '项目开发': 'blue',
+  '跨境业务': 'amber',
+  '深度交流': 'rose',
+  '日常探索': 'teal',
+};
+
+const MONTH_META = {
+  '01': { en: 'JAN', cn: '一月', c1: '#FBF2E6', spine: '#E8C5A8', ribbon: '#E98A9B', ink: '#6B4E3D' },
+  '02': { en: 'FEB', cn: '二月', c1: '#FDF0F4', spine: '#F4C6D4', ribbon: '#E67A98', ink: '#6E3E4F' },
+  '03': { en: 'MAR', cn: '三月', c1: '#EDF7F0', spine: '#BDE0C6', ribbon: '#74B483', ink: '#3B5E46' },
+  '04': { en: 'APR', cn: '四月', c1: '#FFF2F6', spine: '#F6C8D6', ribbon: '#EC8BA8', ink: '#6E4250' },
+  '05': { en: 'MAY', cn: '五月', c1: '#F2F5FA', spine: '#C6D4EC', ribbon: '#F2C166', ink: '#465369' },
+  '06': { en: 'JUN', cn: '六月', c1: '#EDF6F3', spine: '#B4DACD', ribbon: '#6BB39B', ink: '#395C51' },
+  '07': { en: 'JUL', cn: '七月', c1: '#FFF6E8', spine: '#F7D29B', ribbon: '#EB786B', ink: '#6B4C2B' },
+  '08': { en: 'AUG', cn: '八月', c1: '#FDF5E2', spine: '#F2CE8A', ribbon: '#83B978', ink: '#684F2A' },
+  '09': { en: 'SEP', cn: '九月', c1: '#FDF1E4', spine: '#EFC399', ribbon: '#DE8F4D', ink: '#6B492D' },
+  '10': { en: 'OCT', cn: '十月', c1: '#FCEEE4', spine: '#F2BE98', ribbon: '#E88342', ink: '#6C4228' },
+  '11': { en: 'NOV', cn: '十一月', c1: '#FEF6E1', spine: '#F2D69B', ribbon: '#7BA8E0', ink: '#5E4936' },
+  '12': { en: 'DEC', cn: '十二月', c1: '#EDF5FF', spine: '#C1DAF8', ribbon: '#E57368', ink: '#3C526E' },
+};
+
+const state = {
+  mode: 'local',
+  activeView: 'feed',
+  index: null,
+  dayCache: new Map(),
+  currentDate: null,
+  calYear: 2026,
+  calMonth: 11,
+  openBookYm: null,
+  selectedCalDate: null,
+};
+
+const $ = (id) => document.getElementById(id);
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function formatShortDate(dateStr) {
+  const [, m, d] = dateStr.split('-');
+  return `${Number(m)}月${Number(d)}日`;
+}
+
+function formatTokens(n) {
+  const num = Number(n || 0);
+  if (num >= 1_000_000) return { val: (num / 1_000_000).toFixed(1), unit: 'M' };
+  if (num >= 1_000) return { val: String(Math.round(num / 1_000)), unit: 'k' };
+  return { val: String(num), unit: '' };
+}
+
+function showToast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.add('hidden'), 2200);
+}
+
+function getGithubConfig() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.CONFIG);
+    if (!raw) return { repo: 'yexiuy/my-ai-diary', branch: 'main', token: '' };
+    return { repo: 'yexiuy/my-ai-diary', branch: 'main', token: '', ...JSON.parse(raw) };
+  } catch {
+    return { repo: 'yexiuy/my-ai-diary', branch: 'main', token: '' };
+  }
+}
+
+function saveGithubConfig(cfg) {
+  localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(cfg));
+}
+
+function getUserNote(dateStr) {
+  return localStorage.getItem(STORAGE_KEYS.NOTE_PREFIX + dateStr) || '';
+}
+
+function saveUserNote(dateStr, text) {
+  const trimmed = text.trim();
+  if (trimmed) localStorage.setItem(STORAGE_KEYS.NOTE_PREFIX + dateStr, trimmed);
+  else localStorage.removeItem(STORAGE_KEYS.NOTE_PREFIX + dateStr);
+}
+
+async function fetchFromGithub(repoPath, cfg) {
+  const cleanRepo = cfg.repo.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '');
+  const branch = (cfg.branch || 'main').trim();
+  const url = `https://api.github.com/repos/${cleanRepo}/contents/${repoPath}?ref=${encodeURIComponent(branch)}`;
+  const res = await fetch(url, {
+    headers: {
+      Accept: 'application/vnd.github.raw+json',
+      Authorization: `Bearer ${cfg.token.trim()}`,
+      'X-GitHub-Api-Version': '2022-11-28',
+    },
+    cache: 'no-store',
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`GitHub ${res.status}: ${errText.slice(0, 100)}`);
+  }
+  return res.json();
+}
+
+async function fetchLocalJson(relPath) {
+  const res = await fetch(`../${relPath}?t=${Date.now()}`, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`Local ${res.status}`);
+  return res.json();
+}
+
+function getModeLabel() {
+  if (state.mode === 'github') return '已连接私有库';
+  if (state.mode === 'local') return '本地预览';
+  if (state.mode === 'cache') return '离线缓存';
+  return '未连接';
+}
+
+function updateTopbar() {
+  const titleEl = $('topbar-title');
+  const subEl = $('topbar-sub');
+  const backShelfBtn = $('btn-shelf-back');
+  const backLatestBtn = $('btn-back-latest');
+  const s = state.index?.summary;
+
+  backShelfBtn.classList.add('hidden');
+  backLatestBtn.classList.add('hidden');
+  titleEl.classList.remove('hidden');
+
+  if (state.activeView === 'feed') {
+    titleEl.textContent = '手记';
+    subEl.textContent = '';
+    const days = state.index?.days || [];
+    const isLatest = !days.length || days[0].date === state.currentDate;
+    backLatestBtn.classList.toggle('hidden', isLatest);
+  } else if (state.activeView === 'calendar') {
+    if (state.openBookYm) {
+      titleEl.classList.add('hidden');
+      backShelfBtn.classList.remove('hidden');
+      const [y, m] = state.openBookYm.split('-');
+      subEl.textContent = `${y}年${Number(m)}月`;
+    } else {
+      titleEl.textContent = '日历';
+      subEl.textContent = s ? `${s.totalDays} 天有记录` : '';
+    }
+  } else if (state.activeView === 'stats') {
+    titleEl.textContent = '回顾';
+    subEl.textContent =
+      s?.firstDate && s?.latestDate
+        ? `${formatShortDate(s.firstDate)} – ${formatShortDate(s.latestDate)}`
+        : '';
+  } else if (state.activeView === 'settings') {
+    titleEl.textContent = '设置';
+    subEl.textContent = getModeLabel();
+  }
+}
+
+async function loadIndex({ forceRemote = false } = {}) {
+  const cfg = getGithubConfig();
+  $('btn-refresh').classList.add('spinning');
+
+  try {
+    if (cfg.token && cfg.repo) {
+      try {
+        const data = await fetchFromGithub('data/index.json', cfg);
+        state.index = data;
+        state.mode = 'github';
+        localStorage.setItem(STORAGE_KEYS.INDEX, JSON.stringify(data));
+        await onIndexLoaded();
+        if (forceRemote) showToast('已同步最新手记');
+        return;
+      } catch (err) {
+        if (forceRemote) showToast(`同步失败：${err.message}`);
+      }
+    }
+
+    try {
+      const data = await fetchLocalJson('data/index.json');
+      state.index = data;
+      state.mode = 'local';
+      localStorage.setItem(STORAGE_KEYS.INDEX, JSON.stringify(data));
+      await onIndexLoaded();
+      if (forceRemote) showToast('已刷新');
+      return;
+    } catch {
+      // fallback
+    }
+
+    const cached = localStorage.getItem(STORAGE_KEYS.INDEX);
+    if (cached) {
+      state.index = JSON.parse(cached);
+      state.mode = 'cache';
+      await onIndexLoaded();
+      return;
+    }
+
+    state.mode = 'unconfigured';
+    updateTopbar();
+    renderUnconfigured();
+  } finally {
+    $('btn-refresh').classList.remove('spinning');
+  }
+}
+
+async function loadDayEntry(dateStr) {
+  if (state.dayCache.has(dateStr)) return state.dayCache.get(dateStr);
+  const meta = state.index?.days?.find((d) => d.date === dateStr);
+  const relPath = meta?.path || `data/${dateStr.slice(0, 4)}/${dateStr.slice(5, 7)}/${dateStr}.json`;
+  const cfg = getGithubConfig();
+  const cachedRaw = localStorage.getItem(STORAGE_KEYS.DAY_PREFIX + dateStr);
+
+  try {
+    const data =
+      state.mode === 'github' && cfg.token
+        ? await fetchFromGithub(relPath, cfg)
+        : await fetchLocalJson(relPath);
+    state.dayCache.set(dateStr, data);
+    localStorage.setItem(STORAGE_KEYS.DAY_PREFIX + dateStr, JSON.stringify(data));
+    return data;
+  } catch (err) {
+    if (cachedRaw) {
+      const parsed = JSON.parse(cachedRaw);
+      state.dayCache.set(dateStr, parsed);
+      return parsed;
+    }
+    throw err;
+  }
+}
+
+async function onIndexLoaded() {
+  const days = state.index.days || [];
+  if (days.length) {
+    const latest = days[0].date;
+    if (!state.currentDate || !days.some((d) => d.date === state.currentDate)) {
+      state.currentDate = latest;
+    }
+    state.calYear = Number(state.currentDate.slice(0, 4));
+    state.calMonth = Number(state.currentDate.slice(5, 7)) - 1;
+    state.selectedCalDate = state.currentDate;
+  }
+
+  updateTopbar();
+  await renderTodayView();
+  renderBookshelfArea();
+  renderStats();
+}
+
+function renderUnconfigured() {
+  $('today-canvas').innerHTML = `
+    <div class="empty-card">
+      <div style="font-size:28px;margin-bottom:8px">🔒</div>
+      <div style="font-size:16px;font-weight:700;color:var(--ink);margin-bottom:6px">连接 GitHub 私有仓库</div>
+      <p style="margin:0 0 16px;font-size:13.5px">在底部「设置」页填入只读 Token，即可同步你的每日手记。</p>
+      <button class="pill-back-latest" id="goto-settings" style="padding:8px 18px;font-size:13.5px">前往设置</button>
+    </div>
+  `;
+  $('goto-settings')?.addEventListener('click', () => switchView('settings'));
+}
+
+/* ===========================
+   VIEW 1: TODAY OVERVIEW
+   =========================== */
+function renderModelPill(modelName) {
+  const lower = String(modelName || '').toLowerCase();
+  if (lower.includes('gemini')) {
+    return `
+      <span class="model-pill gemini" title="Gemini 对话">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 2C12.8 7.5 16.5 11.2 22 12C16.5 12.8 12.8 16.5 12 22C11.2 16.5 7.5 12.8 2 12C7.5 11.2 11.2 7.5 12 2Z"/>
+        </svg>
+        <span>Gemini</span>
+      </span>
+    `;
+  }
+  if (lower.includes('claude')) {
+    return `
+      <span class="model-pill claude" title="Claude 对话">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+          <line x1="12" y1="3" x2="12" y2="21"/>
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/>
+          <line x1="18.4" y1="5.6" x2="5.6" y2="18.4"/>
+        </svg>
+        <span>Claude</span>
+      </span>
+    `;
+  }
+  return `<span class="model-pill other">${escapeHtml(modelName)}</span>`;
+}
+
+function renderActivityCurveSvg(hourly = [], peakHour = null) {
+  const arr = Array.isArray(hourly) && hourly.length === 24 ? hourly : new Array(24).fill(0);
+  const maxVal = Math.max(1, ...arr);
+  const W = 320;
+  const H = 50;
+  const padTop = 7;
+  const padBottom = 4;
+  const usableH = H - padTop - padBottom;
+
+  const pts = arr.map((v, i) => {
+    const x = (i / 23) * W;
+    const norm = v > 0 ? Math.pow(v / maxVal, 0.72) : 0;
+    const y = H - padBottom - norm * usableH;
+    return { x, y, v, i };
+  });
+
+  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i];
+    const p1 = pts[i + 1];
+    const cx = ((p0.x + p1.x) / 2).toFixed(1);
+    d += ` C ${cx} ${p0.y.toFixed(1)}, ${cx} ${p1.y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+  }
+
+  const areaD = `${d} L ${W} ${H} L 0 ${H} Z`;
+  const peakPt = pts.reduce((best, p) => (p.v > best.v ? p : best), pts[0]);
+  const gradId = `curveGrad_${Math.random().toString(36).slice(2, 7)}`;
+  const lineId = `curveLine_${Math.random().toString(36).slice(2, 7)}`;
+
+  return `
+    <div class="curve-box">
+      <div class="curve-head">
+        <span>今日活跃曲线</span>
+        <span class="curve-peak">${peakHour ? `高峰 ${escapeHtml(peakHour)}` : '平静的一天'}</span>
+      </div>
+      <svg class="curve-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.24"/>
+            <stop offset="100%" stop-color="#3B82F6" stop-opacity="0.01"/>
+          </linearGradient>
+          <linearGradient id="${lineId}" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#60A5FA"/>
+            <stop offset="55%" stop-color="#3B82F6"/>
+            <stop offset="100%" stop-color="#6366F1"/>
+          </linearGradient>
+        </defs>
+        <path d="${areaD}" fill="url(#${gradId})"/>
+        <path d="${d}" fill="none" stroke="url(#${lineId})" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        ${
+          peakPt.v > 0
+            ? `<circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="4.8" fill="#3B82F6" opacity="0.20"/>
+               <circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="2.6" fill="#3B82F6"/>`
+            : ''
+        }
+      </svg>
+      <div class="curve-axis">
+        <span>00:00</span>
+        <span>08:00</span>
+        <span>16:00</span>
+        <span>24:00</span>
+      </div>
+    </div>
+  `;
+}
+
+function renderDateStripHtml() {
+  const days = state.index?.days || [];
+  const slice = days.slice(0, 7).reverse();
+  if (state.currentDate && !slice.some((d) => d.date === state.currentDate)) {
+    const cur = days.find((d) => d.date === state.currentDate);
+    if (cur) slice.unshift(cur);
+  }
+
+  return `
+    <div class="date-strip" id="date-strip" role="tablist" aria-label="快捷切换日期">
+      ${slice
+        .map((d) => {
+          const dayNum = d.date.slice(8, 10);
+          const shortWeek = (d.weekday || '').replace('周', '');
+          const active = d.date === state.currentDate;
+          return `
+            <button class="date-pill ${active ? 'active' : ''}" data-date="${escapeHtml(d.date)}" role="tab" aria-selected="${active}">
+              <span class="dp-week">${escapeHtml(shortWeek)}</span>
+              <span class="dp-num">${escapeHtml(dayNum)}</span>
+              <span class="dp-dot"></span>
+            </button>
+          `;
+        })
+        .join('')}
+    </div>
+  `;
+}
+
+function renderMyNoteBlock(dateStr, isEditing = false) {
+  const saved = getUserNote(dateStr);
+  if (isEditing) {
+    return `
+      <div class="my-note-card">
+        <div class="my-note-head">
+          <span class="my-note-label">写一句此刻的想法</span>
+        </div>
+        <textarea class="my-note-textarea" id="my-note-input" placeholder="今天还有什么想补充的小情绪或备忘…">${escapeHtml(saved)}</textarea>
+        <div class="my-note-actions">
+          <button type="button" class="note-btn-cancel" id="note-cancel">取消</button>
+          <button type="button" class="note-btn-save" id="note-save">保存</button>
+        </div>
+      </div>
+    `;
+  }
+  if (saved) {
+    return `
+      <div class="my-note-card">
+        <div class="my-note-head">
+          <span class="my-note-label">我的补记</span>
+          <button type="button" class="my-note-edit-btn" id="note-edit">编辑</button>
+        </div>
+        <p class="my-note-content">${escapeHtml(saved)}</p>
+      </div>
+    `;
+  }
+  return `<button type="button" class="my-note-trigger" id="note-add">+ 补一句此刻的想法…</button>`;
+}
+
+function bindMyNoteEvents(dateStr) {
+  const slot = $('my-note-slot');
+  if (!slot) return;
+  const rerender = (editing) => {
+    slot.innerHTML = renderMyNoteBlock(dateStr, editing);
+    bindMyNoteEvents(dateStr);
+    if (editing) $('my-note-input')?.focus();
+  };
+  $('note-add')?.addEventListener('click', () => rerender(true));
+  $('note-edit')?.addEventListener('click', () => rerender(true));
+  $('note-cancel')?.addEventListener('click', () => rerender(false));
+  $('note-save')?.addEventListener('click', () => {
+    const val = $('my-note-input')?.value || '';
+    saveUserNote(dateStr, val);
+    rerender(false);
+    showToast(val.trim() ? '已保存补记' : '已清空补记');
+  });
+}
+
+async function renderTodayView() {
+  const days = state.index?.days || [];
+  if (!days.length || !state.currentDate) return;
+
+  updateTopbar();
+
+  const canvas = $('today-canvas');
+  canvas.innerHTML = `${renderDateStripHtml()}<div class="empty-card">正在加载 ${escapeHtml(formatShortDate(state.currentDate))}…</div>`;
+  bindDateStripEvents();
+
+  try {
+    const entry = await loadDayEntry(state.currentDate);
+    const st = entry.stats || {};
+    const tok = formatTokens(st.totalTokens);
+    const events = entry.events || [];
+
+    const topicsHtml = events
+      .map((ev) => {
+        const tone = CAT_TONE[ev.category] || 'blue';
+        const isWip = ev.status && ev.status !== '已完成';
+        const hasExtra = (ev.outcomes && ev.outcomes.length) || (ev.pitfalls && ev.pitfalls.length);
+        const bullets = (ev.outcomes || []).map((o) => `<li>${escapeHtml(o)}</li>`).join('');
+        const pitfall = (ev.pitfalls || [])[0];
+        const models = Array.isArray(ev.models) && ev.models.length ? ev.models : ['Gemini'];
+        const modelPillsHtml = models.map(renderModelPill).join('');
+
+        return `
+          <div class="topic-row" ${hasExtra ? 'data-expandable="1"' : ''}>
+            <div class="topic-main">
+              <div class="topic-badge ${tone}" aria-hidden="true">${escapeHtml(ev.emoji || '•')}</div>
+              <div class="topic-body">
+                <div class="topic-title-line">
+                  <h3 class="topic-title">${escapeHtml(ev.title)}</h3>
+                  <div class="topic-right-meta">
+                    ${modelPillsHtml}
+                    <span class="topic-status ${isWip ? 'wip' : 'done'}" aria-hidden="true">${isWip ? '•' : '✓'}</span>
+                  </div>
+                </div>
+                <p class="topic-desc">${escapeHtml(ev.summary || '')}</p>
+                ${
+                  hasExtra
+                    ? `<div class="topic-extra">
+                        ${bullets ? `<ul class="topic-bullets">${bullets}</ul>` : ''}
+                        ${pitfall ? `<p class="topic-pitfall">踩坑：${escapeHtml(pitfall)}</p>` : ''}
+                      </div>`
+                    : ''
+                }
+              </div>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    canvas.innerHTML = `
+      ${renderDateStripHtml()}
+
+      <section class="hero-card">
+        <div class="hero-top">
+          <span class="hero-date">${escapeHtml(formatShortDate(entry.date))} · ${escapeHtml(entry.weekday || '')}${entry.activeWindow ? ` · ${escapeHtml(entry.activeWindow.replace('-', '–'))}` : ''}</span>
+          <span class="hero-mood">${escapeHtml(entry.mood?.emoji || '✨')} ${escapeHtml(entry.mood?.label || '')}</span>
+        </div>
+        <h1 class="hero-title">${escapeHtml(entry.title)}</h1>
+        <p class="hero-summary">${escapeHtml(entry.journal || '')}</p>
+        ${renderActivityCurveSvg(entry.hourlyActivity, entry.peakHour)}
+      </section>
+
+      <section class="metrics-trio" aria-label="今日数据">
+        <div class="metric-tile">
+          <div class="metric-icon-ring amber" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </div>
+          <div class="metric-value">${st.userMessages || 0}<span class="metric-unit">次</span></div>
+          <div class="metric-label">今日对话</div>
+        </div>
+        <div class="metric-tile">
+          <div class="metric-icon-ring indigo" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          </div>
+          <div class="metric-value">${tok.val}<span class="metric-unit">${tok.unit}</span></div>
+          <div class="metric-label">消耗算力</div>
+        </div>
+        <div class="metric-tile">
+          <div class="metric-icon-ring teal" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          </div>
+          <div class="metric-value">${events.length}<span class="metric-unit">件</span></div>
+          <div class="metric-label">完成事项</div>
+        </div>
+      </section>
+
+      <div class="section-row">
+        <span class="section-label">今日事项</span>
+        <span class="section-meta">${events.length} 项 · 轻点看备注</span>
+      </div>
+      <section class="surface-card" id="topics-list">${topicsHtml}</section>
+
+      ${
+        entry.userQuote
+          ? `<div class="quote-card">
+              <div class="quote-head">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"/></svg>
+                <span>今日原话</span>
+              </div>
+              <div class="quote-text">${escapeHtml(entry.userQuote)}</div>
+            </div>`
+          : ''
+      }
+
+      <div id="my-note-slot">${renderMyNoteBlock(entry.date, false)}</div>
+    `;
+
+    bindDateStripEvents();
+    bindMyNoteEvents(entry.date);
+
+    canvas.querySelectorAll('.topic-row[data-expandable="1"]').forEach((row) => {
+      row.addEventListener('click', () => row.classList.toggle('expanded'));
+    });
+  } catch (err) {
+    canvas.innerHTML = `${renderDateStripHtml()}<div class="empty-card">读取失败：${escapeHtml(err.message)}</div>`;
+    bindDateStripEvents();
+  }
+}
+
+function bindDateStripEvents() {
+  $('date-strip')?.querySelectorAll('.date-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.date !== state.currentDate) openDay(btn.dataset.date);
+    });
+  });
+}
+
+async function openDay(dateStr) {
+  state.currentDate = dateStr;
+  state.selectedCalDate = dateStr;
+  switchView('feed');
+  await renderTodayView();
+}
+
+/* ===========================
+   VIEW 2: MONTHLY BOOKSHELF
+   =========================== */
+function getMonthBooks() {
+  const days = state.index?.days || [];
+  const map = new Map();
+  for (const d of days) {
+    const ym = d.date.slice(0, 7);
+    if (!map.has(ym)) map.set(ym, []);
+    map.get(ym).push(d);
+  }
+  return Array.from(map.entries())
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([ym, list]) => {
+      const [year, month] = ym.split('-');
+      const meta = MONTH_META[month] || MONTH_META['12'];
+      const totalEvents = list.reduce((acc, d) => acc + (d.eventCount || 0), 0);
+      const totalTokens = list.reduce((acc, d) => acc + (d.stats?.totalTokens || 0), 0);
+      const moods = list.map((d) => d.mood?.emoji).filter(Boolean).slice(0, 6);
+      return { ym, year, month, meta, days: list, totalEvents, totalTokens, moods };
+    });
+}
+
+function renderBookshelfArea() {
+  const homeEl = $('calendar-home');
+  const bookViewEl = $('month-book-view');
+
+  if (state.openBookYm) {
+    homeEl.classList.add('hidden');
+    bookViewEl.classList.remove('hidden');
+    renderOpenedMonthBook(state.openBookYm);
+  } else {
+    bookViewEl.classList.add('hidden');
+    homeEl.classList.remove('hidden');
+    renderTopCalendar();
+    renderBookshelfGrid();
+  }
+  updateTopbar();
+}
+
+function renderTopCalendar() {
+  if (!state.index) return;
+  const year = state.calYear;
+  const month = state.calMonth;
+  $('cal-month-title').textContent = `${year}年${month + 1}月`;
+
+  const dayMap = new Map((state.index.days || []).map((d) => [d.date, d]));
+  const firstDow = new Date(year, month, 1).getDay();
+  const totalDays = new Date(year, month + 1, 0).getDate();
+
+  const cells = [];
+  for (let i = 0; i < firstDow; i++) cells.push(`<div class="cal-day"></div>`);
+  for (let day = 1; day <= totalDays; day++) {
+    const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const has = dayMap.has(dateStr);
+    const sel = state.selectedCalDate === dateStr;
+    if (has) {
+      cells.push(`<button class="cal-day has-entry ${sel ? 'selected' : ''}" data-date="${dateStr}">${day}</button>`);
+    } else {
+      cells.push(`<div class="cal-day">${day}</div>`);
+    }
+  }
+
+  const grid = $('cal-grid');
+  grid.innerHTML = cells.join('');
+  grid.querySelectorAll('.cal-day.has-entry').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      openDay(btn.dataset.date);
+    });
+  });
+}
+
+function renderBookshelfGrid() {
+  const shelfEl = $('bookshelf-stage');
+  const books = getMonthBooks();
+  if (!books.length) {
+    shelfEl.innerHTML = `<div class="empty-card">还没有月份手记本</div>`;
+    return;
+  }
+
+  const cards = books
+    .map(
+      (b) => `
+      <article class="book-slot" data-ym="${escapeHtml(b.ym)}" role="button" tabindex="0">
+        <div class="book-cover" style="--book-c1:${b.meta.c1};--book-spine:${b.meta.spine};--book-ribbon:${b.meta.ribbon};--book-ink:${b.meta.ink}">
+          <span class="book-spine" aria-hidden="true"></span>
+          <span class="book-band" aria-hidden="true"></span>
+          <span class="book-ribbon" aria-hidden="true"></span>
+          <span class="book-top-spark">${b.meta.en} ✦</span>
+          <div class="book-cat-wrap">
+            <img class="book-cat-img" src="./assets/cats/${b.month}.png" alt="${b.meta.cn}小猫" loading="lazy" />
+          </div>
+          <span class="book-month-foot">${b.year} · ${b.month}</span>
+        </div>
+      </article>
+    `
+    )
+    .join('');
+
+  shelfEl.innerHTML = `<div class="books-grid">${cards}</div>`;
+  shelfEl.querySelectorAll('.book-slot').forEach((slot) => {
+    slot.addEventListener('click', () => {
+      state.openBookYm = slot.dataset.ym;
+      renderBookshelfArea();
+      window.scrollTo({ top: 0 });
+    });
+  });
+}
+
+function renderOpenedMonthBook(ym) {
+  const book = getMonthBooks().find((b) => b.ym === ym);
+  const el = $('month-book-view');
+  if (!book) {
+    state.openBookYm = null;
+    renderBookshelfArea();
+    return;
+  }
+
+  const tok = formatTokens(book.totalTokens);
+  const bannerHtml = `
+    <div class="book-open-banner">
+      <img class="book-open-cat" src="./assets/cats/${book.month}.png" alt="${book.meta.cn}小猫" />
+      <div>
+        <h2 class="book-open-title">${book.year}年${Number(book.month)}月</h2>
+        <div class="book-open-stats">${book.days.length} 天 · ${book.totalEvents} 项记录 · ${tok.val}${tok.unit}</div>
+      </div>
+    </div>
+  `;
+
+  const bodyHtml = `
+    <div class="book-pages-list">
+      ${book.days
+        .map((d) => {
+          const dayNum = d.date.slice(8, 10);
+          const evLines = (d.eventTitles || [])
+            .map(
+              (t) => `<div class="bdc-event-line"><span class="bdc-dot"></span><span>${escapeHtml(t)}</span></div>`
+            )
+            .join('');
+          return `
+            <article class="book-day-card" data-date="${escapeHtml(d.date)}">
+              <div class="bdc-date-col">
+                <div class="bdc-day">${escapeHtml(dayNum)}</div>
+                <div class="bdc-week">${escapeHtml(d.weekday)}</div>
+              </div>
+              <div class="bdc-body">
+                <div class="bdc-top">
+                  <h3 class="bdc-title">${escapeHtml(d.title)}</h3>
+                  <span class="bdc-mood">${escapeHtml(d.mood?.emoji || '')}</span>
+                </div>
+                <div class="bdc-events">${evLines}</div>
+              </div>
+            </article>
+          `;
+        })
+        .join('')}
+    </div>
+  `;
+
+  el.innerHTML = bannerHtml + bodyHtml;
+  el.querySelectorAll('.book-day-card').forEach((card) => {
+    card.addEventListener('click', () => openDay(card.dataset.date));
+  });
+}
+
+/* ===========================
+   VIEW 3: COLORFUL MEMOIR / STATS
+   =========================== */
+const DONUT_COLORS = ['#6366F1', '#14B8A6', '#F59E0B', '#3B82F6', '#EC4899', '#8B5CF6'];
+const HBAR_GRADIENTS = [
+  'linear-gradient(90deg, #60A5FA, #3B82F6)',
+  'linear-gradient(90deg, #34D399, #14B8A6)',
+  'linear-gradient(90deg, #FBBF24, #F59E0B)',
+  'linear-gradient(90deg, #A78BFA, #6366F1)',
+  'linear-gradient(90deg, #FB7185, #EC4899)',
+];
+
+function renderDonutSvg(categories, total) {
+  const r = 42;
+  const cx = 58;
+  const cy = 58;
+  const C = 2 * Math.PI * r;
+  let offset = 0;
+
+  const segs = categories.map((c, i) => {
+    const frac = total > 0 ? c.count / total : 0;
+    const len = Math.max(0, frac * C - 3);
+    const dash = `${len.toFixed(2)} ${(C - len).toFixed(2)}`;
+    const color = DONUT_COLORS[i % DONUT_COLORS.length];
+    const el = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${dash}" stroke-dashoffset="${(-offset).toFixed(2)}"/>`;
+    offset += frac * C;
+    return el;
+  });
+
+  return `
+    <div class="donut-box">
+      <svg viewBox="0 0 116 116" aria-hidden="true">
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--surface-muted)" stroke-width="14"/>
+        ${segs.join('')}
+      </svg>
+      <div class="donut-center">
+        <div class="donut-num">${total}</div>
+        <div class="donut-lbl">项事项</div>
+      </div>
+    </div>
+  `;
+}
+
+function renderStats() {
+  if (!state.index) return;
+  const s = state.index.summary;
+  const days = state.index.days || [];
+  const tok = formatTokens(s.totalTokens);
+  const completed = s.completedEvents ?? s.totalEvents;
+  const pct = s.totalEvents ? Math.round((completed / s.totalEvents) * 100) : 100;
+  const latestMonth = (days[0]?.date || '2026-12-01').slice(5, 7);
+
+  // Completion Ring SVG
+  const rr = 26;
+  const rc = 2 * Math.PI * rr;
+  const ringDash = `${((pct / 100) * rc).toFixed(1)} ${rc.toFixed(1)}`;
+
+  // Smooth colorful line chart (chronological, up to latest 12 days)
+  const chronoDays = days.slice(0, 12).reverse();
+  const maxMsgs = Math.max(1, ...chronoDays.map((d) => d.stats?.userMessages || 1));
+  const peakDay = chronoDays.reduce(
+    (best, d) => ((d.stats?.userMessages || 0) > (best.stats?.userMessages || 0) ? d : best),
+    chronoDays[0] || { date: '', stats: {} }
+  );
+
+  const renderLineChartHtml = (activeDate) => {
+    const W = 320;
+    const H = 108;
+    const padX = 12;
+    const padTop = 16;
+    const padBottom = 10;
+    const usableW = W - padX * 2;
+    const usableH = H - padTop - padBottom;
+    const count = chronoDays.length;
+
+    const pts = chronoDays.map((d, i) => {
+      const msgs = d.stats?.userMessages || 0;
+      const x = count > 1 ? padX + (i / (count - 1)) * usableW : W / 2;
+      const y = H - padBottom - (msgs / maxMsgs) * usableH;
+      return { x, y, msgs, date: d.date };
+    });
+
+    let lineD = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i];
+      const p1 = pts[i + 1];
+      const cx = ((p0.x + p1.x) / 2).toFixed(1);
+      lineD += ` C ${cx} ${p0.y.toFixed(1)}, ${cx} ${p1.y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+    }
+    const areaD = `${lineD} L ${pts[pts.length - 1].x.toFixed(1)} ${H - padBottom} L ${pts[0].x.toFixed(1)} ${H - padBottom} Z`;
+
+    const gridYs = [padTop, padTop + usableH * 0.5, H - padBottom];
+    const gridLines = gridYs
+      .map(
+        (gy) =>
+          `<line x1="${padX}" y1="${gy.toFixed(1)}" x2="${W - padX}" y2="${gy.toFixed(1)}" stroke="var(--hairline)" stroke-dasharray="3 3" stroke-width="1"/>`
+      )
+      .join('');
+
+    const dots = pts
+      .map((p) => {
+        const isAct = p.date === activeDate;
+        return `
+          <g class="line-dot-hit" data-line-date="${escapeHtml(p.date)}">
+            ${isAct ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="9" fill="#6366F1" opacity="0.16"/>` : ''}
+            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isAct ? '5' : '3.6'}" fill="var(--surface)" stroke="${isAct ? '#EC4899' : '#4F46E5'}" stroke-width="${isAct ? '2.6' : '2.1'}"/>
+            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="12" fill="transparent"/>
+          </g>
+        `;
+      })
+      .join('');
+
+    const xAxis = chronoDays
+      .map((d) => {
+        const isAct = d.date === activeDate;
+        return `<button type="button" class="line-x-btn ${isAct ? 'active' : ''}" data-line-date="${escapeHtml(d.date)}">${escapeHtml(d.date.slice(8, 10))}</button>`;
+      })
+      .join('');
+
+    return `
+      <svg class="line-chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="dailyLineGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#3B82F6"/>
+            <stop offset="50%" stop-color="#6366F1"/>
+            <stop offset="100%" stop-color="#EC4899"/>
+          </linearGradient>
+          <linearGradient id="dailyAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#6366F1" stop-opacity="0.22"/>
+            <stop offset="100%" stop-color="#6366F1" stop-opacity="0.01"/>
+          </linearGradient>
+        </defs>
+        ${gridLines}
+        <path d="${areaD}" fill="url(#dailyAreaGrad)"/>
+        <path d="${lineD}" fill="none" stroke="url(#dailyLineGrad)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        ${dots}
+      </svg>
+      <div class="line-x-axis">${xAxis}</div>
+    `;
+  };
+
+  // Categories Donut + Legend
+  const cats = s.categories || [];
+  const totalCat = cats.reduce((acc, c) => acc + c.count, 0);
+  const legendHtml = cats
+    .map((c, i) => {
+      const color = DONUT_COLORS[i % DONUT_COLORS.length];
+      const share = totalCat ? Math.round((c.count / totalCat) * 100) : 0;
+      return `
+        <div class="legend-row">
+          <div class="legend-left">
+            <span class="legend-dot" style="background:${color}"></span>
+            <span>${escapeHtml(c.category)}</span>
+          </div>
+          <span class="legend-val">${c.count} · ${share}%</span>
+        </div>
+      `;
+    })
+    .join('');
+
+  // Model Attendance
+  const models = s.models && s.models.length ? s.models : [{ model: 'Gemini', count: s.totalEvents }];
+  const totalModelUses = models.reduce((acc, m) => acc + m.count, 0) || 1;
+  const geminiCount = models.find((m) => m.model.toLowerCase().includes('gemini'))?.count || 0;
+  const claudeCount = models.find((m) => m.model.toLowerCase().includes('claude'))?.count || 0;
+  const gemPct = Math.round((geminiCount / totalModelUses) * 100);
+  const cldPct = Math.max(claudeCount > 0 ? 10 : 0, 100 - gemPct);
+
+  // Mood Collection
+  const moodChipsHtml = days
+    .filter((d) => d.mood?.label)
+    .map(
+      (d, i) => `
+      <button class="mood-chip c${i % 5}" data-mood-date="${escapeHtml(d.date)}">
+        <span>${escapeHtml(d.mood.emoji || '✨')}</span>
+        <span>${escapeHtml(d.mood.label)}</span>
+      </button>
+    `
+    )
+    .join('');
+
+  // Colorful Highlight Cards
+  const highlightsHtml = days
+    .filter((d) => d.highlight)
+    .map(
+      (d, i) => `
+      <article class="hl-card t${i % 5}" data-date="${escapeHtml(d.date)}">
+        <div class="hl-emoji" aria-hidden="true">${escapeHtml(d.mood?.emoji || '✨')}</div>
+        <div class="hl-body">
+          <div class="hl-date">${escapeHtml(formatShortDate(d.date))} · ${escapeHtml(d.weekday)}</div>
+          <div class="hl-text">${escapeHtml(d.highlight)}</div>
+        </div>
+        <span style="color:var(--ink-tertiary)">›</span>
+      </article>
+    `
+    )
+    .join('');
+
+  const canvas = $('stats-canvas');
+  canvas.innerHTML = `
+    <!-- 1. Pastel Gradient Milestone Banner + Completion Ring -->
+    <section class="memoir-hero">
+      <div class="memoir-hero-left">
+        <img class="memoir-cat-avatar" src="./assets/cats/${latestMonth}.png" alt="本月小猫" />
+        <div>
+          <div class="memoir-eyebrow">共同陪伴里程碑</div>
+          <h2 class="memoir-headline">已经一起走过 ${s.totalDays} 天</h2>
+          <div class="memoir-sub">${s.totalUserMessages} 次对话 · ${s.totalToolCalls} 次协作调用</div>
+        </div>
+      </div>
+      <div class="ring-wrap" title="事项完成率">
+        <svg viewBox="0 0 66 66" aria-hidden="true">
+          <defs>
+            <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#6366F1"/>
+              <stop offset="100%" stop-color="#14B8A6"/>
+            </linearGradient>
+          </defs>
+          <circle cx="33" cy="33" r="${rr}" fill="none" stroke="rgba(99,102,241,0.14)" stroke-width="6"/>
+          <circle cx="33" cy="33" r="${rr}" fill="none" stroke="url(#ringGrad)" stroke-width="6" stroke-linecap="round" stroke-dasharray="${ringDash}"/>
+        </svg>
+        <div class="ring-center">
+          <div class="ring-pct">${pct}%</div>
+          <div class="ring-lbl">完成率</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Colorful 2x2 KPI Tiles -->
+    <section class="kpi-grid">
+      <div class="kpi-box">
+        <div class="kpi-icon sky">📅</div>
+        <div>
+          <div class="kpi-label">记录天数</div>
+          <div class="kpi-val">${s.totalDays}<span class="kpi-unit">天</span></div>
+        </div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-icon teal">✅</div>
+        <div>
+          <div class="kpi-label">完成事项</div>
+          <div class="kpi-val">${s.totalEvents}<span class="kpi-unit">件</span></div>
+        </div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-icon amber">💬</div>
+        <div>
+          <div class="kpi-label">累计对话</div>
+          <div class="kpi-val">${s.totalUserMessages}<span class="kpi-unit">次</span></div>
+        </div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-icon indigo">⚡</div>
+        <div>
+          <div class="kpi-label">累计算力</div>
+          <div class="kpi-val">${tok.val}<span class="kpi-unit">${tok.unit}</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Daily Smooth Colorful Line Chart (折线图) -->
+    <section class="surface-card chart-card">
+      <div class="chart-head">
+        <h3 class="chart-title">每日投入节奏</h3>
+        <span class="chart-hint-pill" id="line-selected-pill">${peakDay.date ? `${formatShortDate(peakDay.date)} · ${peakDay.stats?.userMessages || 0} 次对话` : ''}</span>
+      </div>
+      <div id="line-chart-slot">${chronoDays.length ? renderLineChartHtml(peakDay.date) : ''}</div>
+    </section>
+
+    <!-- 4. Multi-Color Category Donut Chart -->
+    <section class="surface-card chart-card">
+      <div class="chart-head">
+        <h3 class="chart-title">专注领域分布</h3>
+        <span class="section-meta">${cats.length} 个维度</span>
+      </div>
+      <div class="donut-layout">
+        ${renderDonutSvg(cats, totalCat)}
+        <div class="donut-legend">${legendHtml}</div>
+      </div>
+    </section>
+
+    <!-- 5. Model Attendance -->
+    <section class="surface-card chart-card">
+      <div class="chart-head">
+        <h3 class="chart-title">AI 搭档出勤</h3>
+        <span class="section-meta">按事项统计</span>
+      </div>
+      <div class="model-split-bar">
+        <div class="model-seg-gemini" style="width:${gemPct}%"></div>
+        ${claudeCount > 0 ? `<div class="model-seg-claude" style="width:${cldPct}%"></div>` : ''}
+      </div>
+      <div class="model-legend-row">
+        <span class="model-stat-item">${renderModelPill('Gemini')} <strong>${geminiCount}</strong> 项</span>
+        ${claudeCount > 0 ? `<span class="model-stat-item">${renderModelPill('Claude')} <strong>${claudeCount}</strong> 项</span>` : ''}
+      </div>
+    </section>
+
+    <!-- 6. Colorful Highlight Cards -->
+    <div class="section-row">
+      <span class="section-label">高光瞬间</span>
+      <span class="section-meta">点击翻阅手记</span>
+    </div>
+    <div class="highlights-grid" id="highlights-wall">${highlightsHtml}</div>
+  `;
+
+  const dayLookup = new Map(days.map((d) => [d.date, d]));
+  let activeLineDate = peakDay.date;
+  const bindLineClicks = () => {
+    $('line-chart-slot')?.querySelectorAll('[data-line-date]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const dt = el.dataset.lineDate;
+        if (activeLineDate === dt) {
+          openDay(dt);
+          return;
+        }
+        activeLineDate = dt;
+        $('line-chart-slot').innerHTML = renderLineChartHtml(dt);
+        const d = dayLookup.get(dt);
+        if (d) {
+          const dtTok = formatTokens(d.stats?.totalTokens || 0);
+          $('line-selected-pill').textContent = `${formatShortDate(dt)} · ${d.stats?.userMessages || 0} 次 · ${dtTok.val}${dtTok.unit}`;
+        }
+        bindLineClicks();
+      });
+    });
+  };
+  bindLineClicks();
+
+  canvas.querySelectorAll('.hl-card').forEach((card) => {
+    card.addEventListener('click', () => openDay(card.dataset.date));
+  });
+}
+
+function switchView(viewName) {
+  state.activeView = viewName;
+  document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
+  $(`view-${viewName}`)?.classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.view === viewName);
+  });
+  if (viewName === 'calendar') {
+    renderBookshelfArea();
+  } else {
+    updateTopbar();
+  }
+  window.scrollTo({ top: 0 });
+}
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  localStorage.setItem(STORAGE_KEYS.THEME, theme);
+  const isDark = theme === 'dark';
+  $('theme-icon-sun').classList.toggle('hidden', isDark);
+  $('theme-icon-moon').classList.toggle('hidden', !isDark);
+  $('toggle-dark-mode').checked = isDark;
+  $('theme-color-meta').setAttribute('content', isDark ? '#0D0F13' : '#F5F6FA');
+}
+
+function initEvents() {
+  document.querySelectorAll('.nav-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      // Tapping 书架 tab while inside an opened book returns to bookshelf
+      if (btn.dataset.view === 'calendar' && state.activeView === 'calendar' && state.openBookYm) {
+        state.openBookYm = null;
+        renderBookshelfArea();
+        return;
+      }
+      switchView(btn.dataset.view);
+    });
+  });
+
+  $('btn-shelf-back').addEventListener('click', () => {
+    state.openBookYm = null;
+    renderBookshelfArea();
+    window.scrollTo({ top: 0 });
+  });
+
+  $('cal-prev').addEventListener('click', () => {
+    state.calMonth--;
+    if (state.calMonth < 0) {
+      state.calMonth = 11;
+      state.calYear--;
+    }
+    renderTopCalendar();
+  });
+  $('cal-next').addEventListener('click', () => {
+    state.calMonth++;
+    if (state.calMonth > 11) {
+      state.calMonth = 0;
+      state.calYear++;
+    }
+    renderTopCalendar();
+  });
+
+  $('btn-back-latest').addEventListener('click', () => {
+    const latest = state.index?.days?.[0]?.date;
+    if (latest) openDay(latest);
+  });
+
+  const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME) || 'light';
+  applyTheme(savedTheme);
+  $('btn-theme').addEventListener('click', () => {
+    const cur = document.documentElement.getAttribute('data-theme') || 'light';
+    applyTheme(cur === 'dark' ? 'light' : 'dark');
+  });
+  $('toggle-dark-mode').addEventListener('change', (e) => {
+    applyTheme(e.target.checked ? 'dark' : 'light');
+  });
+
+  $('btn-refresh').addEventListener('click', () => {
+    state.dayCache.clear();
+    loadIndex({ forceRemote: true });
+  });
+
+  const cfg = getGithubConfig();
+  $('input-repo').value = cfg.repo || 'yexiuy/my-ai-diary';
+  $('input-branch').value = cfg.branch || 'main';
+  $('input-token').value = cfg.token || '';
+
+  $('github-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    saveGithubConfig({
+      repo: $('input-repo').value.trim() || 'yexiuy/my-ai-diary',
+      branch: $('input-branch').value.trim() || 'main',
+      token: $('input-token').value.trim(),
+    });
+    state.dayCache.clear();
+    $('form-feedback').textContent = '正在同步…';
+    await loadIndex({ forceRemote: true });
+    $('form-feedback').textContent =
+      state.mode === 'github'
+        ? '已连接 GitHub 私有仓库并同步完成。'
+        : state.mode === 'local'
+          ? '当前处于本地预览模式。'
+          : '同步失败，请检查仓库名和只读 Token。';
+  });
+
+  $('btn-clear-cache').addEventListener('click', () => {
+    Object.keys(localStorage).forEach((k) => {
+      if (k === STORAGE_KEYS.INDEX || k.startsWith(STORAGE_KEYS.DAY_PREFIX)) {
+        localStorage.removeItem(k);
+      }
+    });
+    state.dayCache.clear();
+    showToast('已清除本地缓存');
+  });
+
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+}
+
+initEvents();
+loadIndex();

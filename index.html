@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#F5F6FA" id="theme-color-meta" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>手记 · My AI Diary</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Single Clean Top Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="topbar-back hidden" id="btn-shelf-back" aria-label="返回日历">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          <span>日历</span>
+        </button>
+        <span class="topbar-title" id="topbar-title">手记</span>
+        <span class="topbar-sub" id="topbar-sub"></span>
+        <button class="pill-back-latest hidden" id="btn-back-latest">回最新</button>
+      </div>
+      <div class="topbar-right">
+        <button class="circle-btn" id="btn-refresh" title="同步最新手记" aria-label="同步最新手记">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+            <path d="M3 3v5h5"/>
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+            <path d="M16 16h5v5"/>
+          </svg>
+        </button>
+        <button class="circle-btn" id="btn-theme" title="切换深浅色" aria-label="切换深浅色">
+          <svg id="theme-icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/>
+            <path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/>
+            <path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+          </svg>
+          <svg id="theme-icon-moon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- View 1: Today's Minimalist Overview -->
+      <section id="view-feed" class="view active">
+        <div id="today-canvas" class="today-canvas">
+          <div class="empty-card">正在加载今日手记…</div>
+        </div>
+      </section>
+
+      <!-- View 2: Top Calendar + Minimalist Monthly Cat Books -->
+      <section id="view-calendar" class="view">
+        <div id="calendar-home" class="calendar-home">
+          <!-- Preserved Top Monthly Calendar -->
+          <div class="surface-card cal-card">
+            <div class="cal-head">
+              <h2 class="cal-month-label" id="cal-month-title">2026年12月</h2>
+              <div class="cal-nav">
+                <button class="cal-arrow" id="cal-prev" aria-label="上个月">‹</button>
+                <button class="cal-arrow" id="cal-next" aria-label="下个月">›</button>
+              </div>
+            </div>
+            <div class="cal-weekdays">
+              <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+            </div>
+            <div class="cal-grid" id="cal-grid"></div>
+          </div>
+
+          <!-- Minimalist Monthly Cat Books Below -->
+          <div class="section-row" style="margin-top:6px">
+            <span class="section-label">月度手记本</span>
+          </div>
+          <div id="bookshelf-stage" class="bookshelf-stage"></div>
+        </div>
+
+        <!-- Opened Month Book View -->
+        <div id="month-book-view" class="month-book-view hidden"></div>
+      </section>
+
+      <!-- View 3: Rich Colorful Memoir / Insights -->
+      <section id="view-stats" class="view">
+        <div id="stats-canvas" class="stats-canvas"></div>
+      </section>
+
+      <!-- View 4: Settings -->
+      <section id="view-settings" class="view">
+        <div class="section-row">
+          <span class="section-label">外观</span>
+        </div>
+        <div class="surface-card list-card">
+          <div class="setting-row">
+            <span class="setting-label">深色模式</span>
+            <label class="ios-switch" aria-label="深色模式开关">
+              <input type="checkbox" id="toggle-dark-mode" />
+              <span class="ios-switch-slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="section-row" style="margin-top:12px">
+          <span class="section-label">GITHUB 私有仓库</span>
+        </div>
+        <form id="github-form">
+          <div class="surface-card list-card">
+            <label class="input-row">
+              <span class="input-label">仓库</span>
+              <input type="text" id="input-repo" placeholder="yexiuy/my-ai-diary" value="yexiuy/my-ai-diary" />
+            </label>
+            <label class="input-row">
+              <span class="input-label">分支</span>
+              <input type="text" id="input-branch" placeholder="main" value="main" />
+            </label>
+            <label class="input-row">
+              <span class="input-label">只读 Token</span>
+              <input type="password" id="input-token" placeholder="github_pat_..." autocomplete="off" />
+            </label>
+          </div>
+          <p class="form-note">Token 仅保存在当前手机本地，直接从 GitHub 私有仓库拉取日记，不经过第三方服务器。</p>
+
+          <div class="surface-card list-card" style="margin-top:12px">
+            <button type="submit" class="action-row primary" id="btn-save-sync">保存并同步日记</button>
+            <button type="button" class="action-row danger" id="btn-clear-cache">清除本地缓存</button>
+          </div>
+          <p class="form-note" id="form-feedback"></p>
+        </form>
+
+        <div class="section-row" style="margin-top:12px">
+          <span class="section-label">安装到安卓桌面</span>
+        </div>
+        <div class="surface-card padded-card">
+          <ol class="guide-list">
+            <li>用安卓手机 Chrome 或 Edge 打开本页面。</li>
+            <li>点右上角「⋮」选择「安装应用」或「添加到主屏幕」。</li>
+            <li>之后从桌面全屏打开，没网也能查看已同步的手记。</li>
+          </ol>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Tab Bar -->
+    <nav class="bottom-bar" aria-label="主导航">
+      <button class="nav-btn active" data-view="feed">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+        </svg>
+        <span>手记</span>
+      </button>
+      <button class="nav-btn" data-view="calendar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <rect width="18" height="18" x="3" y="4" rx="2.5"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/>
+        </svg>
+        <span>日历</span>
+      </button>
+      <button class="nav-btn" data-view="stats">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/>
+        </svg>
+        <span>回顾</span>
+      </button>
+      <button class="nav-btn" data-view="settings">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+        </svg>
+        <span>设置</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
