@@ -1221,10 +1221,12 @@ function renderStats() {
   // Smooth colorful line chart (chronological, up to latest 12 days)
   const chronoDays = days.slice(0, 12).reverse();
   const maxMsgs = Math.max(1, ...chronoDays.map((d) => d.stats?.userMessages || 1));
-  const peakDay = chronoDays.reduce(
-    (best, d) => ((d.stats?.userMessages || 0) > (best.stats?.userMessages || 0) ? d : best),
-    chronoDays[0] || { date: '', stats: {} }
-  );
+  const latestLineDay = chronoDays[chronoDays.length - 1] || { date: '', stats: {} };
+  const formatLineMeta = (d) => {
+    if (!d || !d.date) return '';
+    const dtTok = formatTokens(d.stats?.totalTokens || 0);
+    return `${formatShortDate(d.date)} · ${d.stats?.userMessages || 0} 次 · ${dtTok.val}${dtTok.unit}`;
+  };
 
   const renderLineChartHtml = (activeDate) => {
     const W = 320;
@@ -1486,35 +1488,23 @@ function renderStats() {
       </div>
     </section>
 
-    <!-- 2. Colorful 2x2 KPI Tiles -->
+    <!-- 2. Unified Editorial 2x2 KPI Card (Keeping Clean Emojis) -->
     <section class="kpi-grid">
       <div class="kpi-box">
-        <div class="kpi-icon sky">📅</div>
-        <div>
-          <div class="kpi-label">记录天数</div>
-          <div class="kpi-val">${s.totalDays}<span class="kpi-unit">天</span></div>
-        </div>
+        <div class="kpi-head"><span class="kpi-emoji" aria-hidden="true">📅</span><span class="kpi-label">记录天数</span></div>
+        <div class="kpi-val">${s.totalDays}<span class="kpi-unit">天</span></div>
       </div>
       <div class="kpi-box">
-        <div class="kpi-icon teal">✅</div>
-        <div>
-          <div class="kpi-label">完成事项</div>
-          <div class="kpi-val">${s.totalEvents}<span class="kpi-unit">件</span></div>
-        </div>
+        <div class="kpi-head"><span class="kpi-emoji" aria-hidden="true">✅</span><span class="kpi-label">完成事项</span></div>
+        <div class="kpi-val">${s.totalEvents}<span class="kpi-unit">件</span></div>
       </div>
       <div class="kpi-box">
-        <div class="kpi-icon amber">💬</div>
-        <div>
-          <div class="kpi-label">累计对话</div>
-          <div class="kpi-val">${s.totalUserMessages}<span class="kpi-unit">次</span></div>
-        </div>
+        <div class="kpi-head"><span class="kpi-emoji" aria-hidden="true">💬</span><span class="kpi-label">累计对话</span></div>
+        <div class="kpi-val">${s.totalUserMessages}<span class="kpi-unit">次</span></div>
       </div>
       <div class="kpi-box">
-        <div class="kpi-icon indigo">⚡</div>
-        <div>
-          <div class="kpi-label">累计算力</div>
-          <div class="kpi-val">${tok.val}<span class="kpi-unit">${tok.unit}</span></div>
-        </div>
+        <div class="kpi-head"><span class="kpi-emoji" aria-hidden="true">⚡</span><span class="kpi-label">累计算力</span></div>
+        <div class="kpi-val">${tok.val}<span class="kpi-unit">${tok.unit}</span></div>
       </div>
     </section>
 
@@ -1522,9 +1512,9 @@ function renderStats() {
     <section class="surface-card chart-card">
       <div class="chart-head">
         <h3 class="chart-title">每日投入节奏</h3>
-        <span class="chart-hint-pill" id="line-selected-pill">${peakDay.date ? `${formatShortDate(peakDay.date)} · ${peakDay.stats?.userMessages || 0} 次对话` : ''}</span>
+        <span class="chart-hint-pill" id="line-selected-pill">${formatLineMeta(latestLineDay)}</span>
       </div>
-      <div id="line-chart-slot">${chronoDays.length ? renderLineChartHtml(peakDay.date) : ''}</div>
+      <div id="line-chart-slot">${chronoDays.length ? renderLineChartHtml(latestLineDay.date) : ''}</div>
     </section>
 
     <!-- 4. Multi-Color Category Donut Chart -->
@@ -1565,7 +1555,7 @@ function renderStats() {
   `;
 
   const dayLookup = new Map(days.map((d) => [d.date, d]));
-  let activeLineDate = peakDay.date;
+  let activeLineDate = latestLineDay.date;
   const bindLineClicks = () => {
     $('line-chart-slot')?.querySelectorAll('[data-line-date]').forEach((el) => {
       el.addEventListener('click', () => {
@@ -1578,8 +1568,7 @@ function renderStats() {
         $('line-chart-slot').innerHTML = renderLineChartHtml(dt);
         const d = dayLookup.get(dt);
         if (d) {
-          const dtTok = formatTokens(d.stats?.totalTokens || 0);
-          $('line-selected-pill').textContent = `${formatShortDate(dt)} · ${d.stats?.userMessages || 0} 次 · ${dtTok.val}${dtTok.unit}`;
+          $('line-selected-pill').textContent = formatLineMeta(d);
         }
         bindLineClicks();
       });

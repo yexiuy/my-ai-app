@@ -1454,56 +1454,74 @@ html, body {
   color: var(--ink-secondary);
 }
 
-/* 2. Colorful 2x2 KPI Tiles */
+/* 2. Unified Editorial 2x2 KPI Card (Keeping Clean Emojis) */
 .kpi-grid {
+  background: var(--surface);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
+  overflow: hidden;
 }
 
 .kpi-box {
-  background: var(--surface);
-  border-radius: 18px;
-  padding: 14px 15px;
-  box-shadow: var(--shadow);
+  position: relative;
+  padding: 15px 18px 14px;
   display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kpi-box:nth-child(even)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 0.5px;
+  background: var(--hairline);
+}
+
+.kpi-box:nth-child(n + 3)::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 16px;
+  height: 0.5px;
+  background: var(--hairline);
+}
+
+.kpi-head {
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 6px;
 }
 
-.kpi-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 13px;
-  display: grid;
-  place-items: center;
-  font-size: 17px;
-  flex-shrink: 0;
+.kpi-emoji {
+  font-size: 13.5px;
+  line-height: 1;
 }
-
-.kpi-icon.sky { background: var(--accent-soft); color: var(--accent); }
-.kpi-icon.teal { background: var(--teal-soft); color: var(--teal); }
-.kpi-icon.amber { background: var(--amber-soft); color: var(--amber); }
-.kpi-icon.indigo { background: var(--indigo-soft); color: var(--indigo); }
 
 .kpi-label {
-  font-size: 11.5px;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--ink-secondary);
-  margin-bottom: 2px;
 }
 
 .kpi-val {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
+  color: var(--ink);
 }
 
 .kpi-unit {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
-  color: var(--ink-secondary);
+  color: var(--ink-tertiary);
   margin-left: 2px;
 }
 
@@ -1527,11 +1545,8 @@ html, body {
 }
 
 .chart-hint-pill {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--accent-soft);
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
