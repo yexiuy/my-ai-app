@@ -195,10 +195,7 @@ function updateTopbar() {
     subEl.textContent = isAiConfigured(aiCfg) ? aiCfg.model : '';
   } else if (state.activeView === 'stats') {
     titleEl.textContent = '回顾';
-    subEl.textContent =
-      s?.firstDate && s?.latestDate
-        ? `${formatShortDate(s.firstDate)} – ${formatShortDate(s.latestDate)}`
-        : '';
+    subEl.textContent = s?.firstDate ? `${formatShortDate(s.firstDate)} – 至今` : '';
   } else if (state.activeView === 'settings') {
     titleEl.textContent = '设置';
     subEl.textContent = getModeLabel();
@@ -1347,6 +1344,16 @@ function renderStats() {
   };
   const highlightsHtml = renderHighlights(12);
 
+  const calcCompanionDays = (firstDateStr) => {
+    if (!firstDateStr) return s.totalDays || 0;
+    const [y, m, d] = firstDateStr.split('-').map(Number);
+    const startUtc = Date.UTC(y, m - 1, d);
+    const now = new Date();
+    const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.max(s.totalDays || 1, Math.floor((todayUtc - startUtc) / 86400000) + 1);
+  };
+  const companionDays = calcCompanionDays(s.firstDate);
+
   const canvas = $('stats-canvas');
   canvas.innerHTML = `
     <!-- 1. Pastel Gradient Milestone Banner + Completion Ring -->
@@ -1354,8 +1361,8 @@ function renderStats() {
       <div class="memoir-hero-left">
         <img class="memoir-cat-avatar" src="./assets/cats/${latestMonth}.png?v=v2" alt="本月小猫" />
         <div>
-          <div class="memoir-eyebrow">共同陪伴里程碑</div>
-          <h2 class="memoir-headline">已经一起走过 ${s.totalDays} 天</h2>
+          <div class="memoir-eyebrow">共同陪伴里程碑${s.firstDate ? ` · 始于 ${formatShortDate(s.firstDate)}` : ''}</div>
+          <h2 class="memoir-headline">已经一起走过 ${companionDays} 天</h2>
           <div class="memoir-sub">${s.totalUserMessages} 次对话 · ${s.totalToolCalls} 次协作调用</div>
         </div>
       </div>
