@@ -1,3 +1,22 @@
+import {
+  AI_PRESETS,
+  getAiConfig,
+  saveAiConfig,
+  isAiConfigured,
+  getSavedChat,
+  saveChat,
+  getSavedReports,
+  saveReport,
+  getNoteReply,
+  saveNoteReply,
+  buildChatSystemPrompt,
+  buildSpecialReportPrompt,
+  buildNoteReplyPrompt,
+  streamAiCompletion,
+  testAiConnection,
+  renderAiMarkdown,
+} from './ai.js';
+
 const STORAGE_KEYS = {
   CONFIG: 'my_ai_diary_gh_config_v1',
   INDEX: 'my_ai_diary_index_cache_v1',
@@ -40,6 +59,13 @@ const state = {
   calMonth: 11,
   openBookYm: null,
   selectedCalDate: null,
+  aiSubTab: 'chat',
+  aiScopeYm: 'all',
+  aiReportMode: 'letter',
+  aiChat: getSavedChat(),
+  aiBusy: false,
+  aiAbort: null,
+  aiStreamingReport: null,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -163,6 +189,10 @@ function updateTopbar() {
       titleEl.textContent = '日历';
       subEl.textContent = s ? `${s.totalDays} 天有记录` : '';
     }
+  } else if (state.activeView === 'ai') {
+    titleEl.textContent = '手记搭档';
+    const aiCfg = getAiConfig();
+    subEl.textContent = isAiConfigured(aiCfg) ? aiCfg.model : '未配置 API';
   } else if (state.activeView === 'stats') {
     titleEl.textContent = '回顾';
     subEl.textContent =
@@ -262,6 +292,7 @@ async function onIndexLoaded() {
   updateTopbar();
   await renderTodayView();
   renderBookshelfArea();
+  renderAiHub();
   renderStats();
 }
 
@@ -413,8 +444,11 @@ function renderDateStripHtml() {
   `;
 }
 
-function renderMyNoteBlock(dateStr, isEditing = false) {
+function renderMyNoteBlock(dateStr, isEditing = false, replyStreamingText = null) {
   const saved = getUserNote(dateStr);
+  const reply = replyStreamingText !== null ? replyStreamingText : getNoteReply(dateStr);
+  const monthNum = (dateStr || '2026-12-01').slice(5, 7);
+
   if (isEditing) {
     return `
       <div class="my-note-card">
@@ -434,20 +468,36 @@ function renderMyNoteBlock(dateStr, isEditing = false) {
       <div class="my-note-card">
         <div class="my-note-head">
           <span class="my-note-label">我的补记</span>
-          <button type="button" class="my-note-edit-btn" id="note-edit">编辑</button>
+          <div class="my-note-head-actions">
+            <button type="button" class="my-note-ai-btn" id="note-ai-reply-btn" ${replyStreamingText !== null ? 'disabled' : ''}>
+              ${replyStreamingText !== null ? '正在回信…' : reply ? '✦ 换一句回信' : '✦ 让搭档回一句'}
+            </button>
+            <button type="button" class="my-note-edit-btn" id="note-edit">编辑</button>
+          </div>
         </div>
         <p class="my-note-content">${escapeHtml(saved)}</p>
+        ${
+          reply
+            ? `<div class="note-ai-reply">
+                <div class="note-ai-reply-head">
+                  <img class="note-ai-reply-cat" src="./assets/cats/${monthNum}.png" alt="小猫搭档" />
+                  <span>搭档回信</span>
+                </div>
+                <p class="note-ai-reply-text" id="note-ai-reply-text">${escapeHtml(reply)}</p>
+              </div>`
+            : ''
+        }
       </div>
     `;
   }
-  return `<button type="button" class="my-note-trigger" id="note-add">+ 补一句此刻的想法…</button>`;
+  return `<button type="button" class="my-note-trigger" id="note-add">+ 补一句此刻的想法（可让搭档回信）…</button>`;
 }
 
 function bindMyNoteEvents(dateStr) {
   const slot = $('my-note-slot');
   if (!slot) return;
-  const rerender = (editing) => {
-    slot.innerHTML = renderMyNoteBlock(dateStr, editing);
+  const rerender = (editing, streamingText = null) => {
+    slot.innerHTML = renderMyNoteBlock(dateStr, editing, streamingText);
     bindMyNoteEvents(dateStr);
     if (editing) $('my-note-input')?.focus();
   };
@@ -457,8 +507,43 @@ function bindMyNoteEvents(dateStr) {
   $('note-save')?.addEventListener('click', () => {
     const val = $('my-note-input')?.value || '';
     saveUserNote(dateStr, val);
+    if (!val.trim()) saveNoteReply(dateStr, '');
     rerender(false);
     showToast(val.trim() ? '已保存补记' : '已清空补记');
+  });
+  $('note-ai-reply-btn')?.addEventListener('click', async () => {
+    if (!isAiConfigured()) {
+      showToast('请先在「设置」中填入 API Key');
+      switchView('settings');
+      return;
+    }
+    const noteText = getUserNote(dateStr);
+    if (!noteText) return;
+    rerender(false, '正在翻看你这几天的手记…');
+    try {
+      const entry = state.dayCache.get(dateStr) || null;
+      const { systemPrompt, userPrompt } = await buildNoteReplyPrompt({
+        dateStr,
+        userNote: noteText,
+        entry,
+        index: state.index,
+        loadDayEntry,
+      });
+      const finalReply = await streamAiCompletion({
+        systemPrompt,
+        messages: [{ role: 'user', content: userPrompt }],
+        maxTokens: 400,
+        onDelta: (_d, full) => {
+          const el = $('note-ai-reply-text');
+          if (el) el.textContent = full;
+        },
+      });
+      saveNoteReply(dateStr, finalReply);
+      rerender(false);
+    } catch (err) {
+      showToast(err.message || '生成回信失败');
+      rerender(false);
+    }
   });
 }
 
@@ -793,7 +878,376 @@ function renderOpenedMonthBook(ym) {
 }
 
 /* ===========================
-   VIEW 3: COLORFUL MEMOIR / STATS
+   VIEW 3: AI COMPANION HUB (FEATURES 1, 2, 4)
+   =========================== */
+const AI_STARTER_PROMPTS = [
+  '🔍 我 9 月研究穿刺珠宝和竞对独立站时总结过什么？',
+  '🎮 我之前做广东麻将项目踩过哪些坑？最后怎么解决的？',
+  '📊 这半年我折腾过哪些飞书多维表格、妙搭和 MCP 工具？',
+  '🧭 帮我看看从 5 月到现在，我的技能树是怎么一步步进化的？',
+];
+
+function getValidDatesSet() {
+  return new Set((state.index?.days || []).map((d) => d.date));
+}
+
+function bindAiDateJumpChips(container) {
+  container?.querySelectorAll('.ai-date-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const dt = btn.dataset.jumpDate;
+      if (dt) openDay(dt);
+    });
+  });
+}
+
+function renderAiHub() {
+  const canvas = $('ai-canvas');
+  if (!canvas) return;
+
+  const configured = isAiConfigured();
+  const s = state.index?.summary;
+  const totalDays = s?.totalDays || 0;
+  const latestMonth = (state.index?.days?.[0]?.date || '2026-12-01').slice(5, 7);
+  const validDates = getValidDatesSet();
+
+  const setupBannerHtml = !configured
+    ? `
+      <div class="ai-setup-banner">
+        <div class="ai-setup-text">
+          <strong>连接你自己的 API Key</strong>
+          支持 Gemini 官方 / DeepSeek / OpenAI / 中转站，Key 仅保存在手机本地。
+        </div>
+        <button type="button" class="ai-setup-btn" id="ai-goto-settings">去配置</button>
+      </div>
+    `
+    : '';
+
+  const segBarHtml = `
+    <div class="ai-seg-bar" role="tablist">
+      <button type="button" class="ai-seg-btn ${state.aiSubTab === 'chat' ? 'active' : ''}" data-ai-tab="chat">💬 记忆问答</button>
+      <button type="button" class="ai-seg-btn ${state.aiSubTab === 'studio' ? 'active' : ''}" data-ai-tab="studio">✨ 复盘与洞察</button>
+    </div>
+  `;
+
+  let bodyHtml = '';
+
+  if (state.aiSubTab === 'chat') {
+    const hasHistory = state.aiChat.length > 0;
+    const threadHtml = hasHistory
+      ? `<div class="ai-chat-thread" id="ai-chat-thread">
+          ${state.aiChat
+            .map(
+              (m, idx) => `
+              <div class="ai-msg ${m.role}">
+                <div class="ai-bubble" id="ai-msg-bubble-${idx}">
+                  ${m.role === 'assistant' ? renderAiMarkdown(m.content || '正在思考…', validDates) : escapeHtml(m.content)}
+                </div>
+                ${
+                  m.role === 'assistant' && m.recalled?.length
+                    ? `<div class="ai-recalled-note">🧠 全量 ${totalDays} 天索引 · 精读 ${m.recalled.map(formatShortDate).join('、')}</div>`
+                    : ''
+                }
+              </div>
+            `
+            )
+            .join('')}
+        </div>`
+      : `<div class="ai-welcome-card">
+          <img class="ai-welcome-cat" src="./assets/cats/${latestMonth}.png" alt="小猫搭档" />
+          <h2 class="ai-welcome-title">问问过去的自己</h2>
+          <p class="ai-welcome-sub">已装载你全部 <strong>${totalDays} 天 · ${s?.totalEvents || 0} 件事</strong> 的记忆索引，提问时会自动精读最相关日期的完整细节，并附上可跳转日期胶囊。</p>
+          <div class="ai-prompt-chips">
+            ${AI_STARTER_PROMPTS.map(
+              (q) => `<button type="button" class="ai-prompt-chip" data-quick-q="${escapeHtml(q.replace(/^[^\u4e00-\u9fffA-Za-z0-9]+/, ''))}">${escapeHtml(q)}</button>`
+            ).join('')}
+          </div>
+        </div>`;
+
+    bodyHtml = `
+      <div class="ai-mem-status">
+        <span class="ai-mem-pill">🧠 记忆已就绪：全量 ${totalDays} 天 + 按需精读</span>
+        ${hasHistory ? `<button type="button" class="ai-clear-btn" id="ai-clear-chat">清空对话</button>` : ''}
+      </div>
+      ${threadHtml}
+      <div class="ai-composer">
+        <textarea id="ai-chat-input" rows="1" placeholder="问任何关于你过去 ${totalDays} 天的事…"></textarea>
+        <button type="button" class="ai-send-btn ${state.aiBusy ? 'stop' : ''}" id="ai-send-btn" aria-label="${state.aiBusy ? '停止生成' : '发送'}">
+          ${
+            state.aiBusy
+              ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`
+              : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>`
+          }
+        </button>
+      </div>
+    `;
+  } else {
+    // Studio Sub-tab: Monthly Letter (2A) + Work Review (2B) + Growth & Rhythm Insight (4)
+    const months = getMonthBooks().map((b) => ({ ym: b.ym, label: `${Number(b.month)}月 (${b.days.length}天)` }));
+    const scopes = [{ ym: 'all', label: `全部 ${totalDays} 天` }, ...months];
+    const reportKey = `${state.aiReportMode}_${state.aiScopeYm}`;
+    const savedReports = getSavedReports();
+    const curReport = state.aiStreamingReport?.key === reportKey ? state.aiStreamingReport : savedReports[reportKey];
+
+    const modeMeta = {
+      letter: { title: '💌 月度手记来信', desc: '小猫搭档为你写一封温暖走心的回顾信' },
+      work: { title: '📋 职场复盘总结', desc: '按业务与交付提炼，一键复制用于周/月报述职' },
+      insight: { title: '🧭 成长轨迹与精力洞察', desc: '透视技能进化曲线、心流节奏与三模型协作画像' },
+    }[state.aiReportMode];
+
+    const scopeName =
+      state.aiScopeYm === 'all'
+        ? `全部 ${totalDays} 天`
+        : `${state.aiScopeYm.slice(0, 4)}年${Number(state.aiScopeYm.slice(5, 7))}月`;
+
+    bodyHtml = `
+      <div class="ai-scope-strip" id="ai-scope-strip">
+        ${scopes
+          .map(
+            (sc) => `<button type="button" class="ai-scope-pill ${state.aiScopeYm === sc.ym ? 'active' : ''}" data-scope="${escapeHtml(sc.ym)}">${escapeHtml(sc.label)}</button>`
+          )
+          .join('')}
+      </div>
+
+      <div class="ai-studio-grid">
+        <button type="button" class="ai-studio-card letter ${state.aiReportMode === 'letter' ? 'active' : ''}" data-report-mode="letter">
+          <span class="ai-studio-emoji">💌</span>
+          <span class="ai-studio-name">月度来信</span>
+          <span class="ai-studio-sub">小猫温暖回望</span>
+        </button>
+        <button type="button" class="ai-studio-card work ${state.aiReportMode === 'work' ? 'active' : ''}" data-report-mode="work">
+          <span class="ai-studio-emoji">📋</span>
+          <span class="ai-studio-name">职场复盘</span>
+          <span class="ai-studio-sub">述职 / 月报素材</span>
+        </button>
+        <button type="button" class="ai-studio-card insight ${state.aiReportMode === 'insight' ? 'active' : ''}" data-report-mode="insight">
+          <span class="ai-studio-emoji">🧭</span>
+          <span class="ai-studio-name">成长洞察</span>
+          <span class="ai-studio-sub">技能与精力模式</span>
+        </button>
+      </div>
+
+      <div class="ai-report-card">
+        <div class="ai-report-head">
+          <div>
+            <div class="ai-report-title">${modeMeta.title} · ${escapeHtml(scopeName)}</div>
+          </div>
+          <div class="ai-report-actions">
+            ${curReport?.text ? `<button type="button" class="ai-mini-btn" id="ai-report-copy">复制</button>` : ''}
+            <button type="button" class="ai-mini-btn primary" id="ai-report-gen" ${state.aiBusy ? 'disabled' : ''}>
+              ${state.aiBusy ? '生成中…' : curReport?.text ? '重新生成' : '立即生成'}
+            </button>
+          </div>
+        </div>
+        <div class="ai-report-body" id="ai-report-body">
+          ${
+            curReport?.text
+              ? renderAiMarkdown(curReport.text, validDates)
+              : `<div style="text-align:center;padding:24px 8px;color:var(--ink-secondary);font-size:13px">
+                  <p style="margin:0 0 12px">${modeMeta.desc}</p>
+                  <button type="button" class="ai-setup-btn" id="ai-report-gen-hero">✨ 生成「${escapeHtml(scopeName)}」${modeMeta.title.slice(2)}</button>
+                </div>`
+          }
+        </div>
+      </div>
+    `;
+  }
+
+  canvas.innerHTML = setupBannerHtml + segBarHtml + bodyHtml;
+
+  // Bind common handlers
+  $('ai-goto-settings')?.addEventListener('click', () => switchView('settings'));
+  canvas.querySelectorAll('.ai-seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.aiSubTab = btn.dataset.aiTab;
+      renderAiHub();
+    });
+  });
+  bindAiDateJumpChips(canvas);
+
+  if (state.aiSubTab === 'chat') {
+    $('ai-clear-chat')?.addEventListener('click', () => {
+      state.aiChat = [];
+      saveChat([]);
+      renderAiHub();
+      showToast('已清空对话');
+    });
+    canvas.querySelectorAll('.ai-prompt-chip').forEach((btn) => {
+      btn.addEventListener('click', () => sendAiChatMessage(btn.dataset.quickQ));
+    });
+    const input = $('ai-chat-input');
+    input?.addEventListener('input', () => {
+      input.style.height = 'auto';
+      input.style.height = `${Math.min(100, input.scrollHeight)}px`;
+    });
+    input?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendAiChatMessage(input.value);
+      }
+    });
+    $('ai-send-btn')?.addEventListener('click', () => {
+      if (state.aiBusy && state.aiAbort) {
+        state.aiAbort.abort();
+        return;
+      }
+      sendAiChatMessage(input?.value || '');
+    });
+  } else {
+    canvas.querySelectorAll('.ai-scope-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.aiScopeYm = btn.dataset.scope;
+        renderAiHub();
+      });
+    });
+    canvas.querySelectorAll('.ai-studio-card').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.aiReportMode = btn.dataset.reportMode;
+        renderAiHub();
+      });
+    });
+    $('ai-report-gen')?.addEventListener('click', () => runSpecialReport());
+    $('ai-report-gen-hero')?.addEventListener('click', () => runSpecialReport());
+    $('ai-report-copy')?.addEventListener('click', async () => {
+      const key = `${state.aiReportMode}_${state.aiScopeYm}`;
+      const txt = getSavedReports()[key]?.text || state.aiStreamingReport?.text || '';
+      if (!txt) return;
+      try {
+        await navigator.clipboard.writeText(txt);
+        showToast('已复制到剪贴板');
+      } catch {
+        showToast('复制失败，请长按正文复制');
+      }
+    });
+  }
+}
+
+async function sendAiChatMessage(rawText) {
+  const query = String(rawText || '').trim();
+  if (!query || state.aiBusy) return;
+  if (!isAiConfigured()) {
+    showToast('请先在「设置」中配置 API Key');
+    switchView('settings');
+    return;
+  }
+  if (!state.index) {
+    showToast('手记数据尚未加载完成');
+    return;
+  }
+
+  state.aiBusy = true;
+  state.aiAbort = new AbortController();
+  state.aiChat.push({ role: 'user', content: query });
+  const assistantIdx = state.aiChat.length;
+  state.aiChat.push({ role: 'assistant', content: '正在检索你的 115 天记忆…', recalled: [] });
+  renderAiHub();
+
+  const validDates = getValidDatesSet();
+  try {
+    const { systemPrompt, recalledDates } = await buildChatSystemPrompt({
+      index: state.index,
+      query,
+      currentDate: state.currentDate,
+      loadDayEntry,
+      getUserNote,
+    });
+    state.aiChat[assistantIdx].recalled = recalledDates;
+
+    const historyMsgs = state.aiChat
+      .slice(0, assistantIdx)
+      .slice(-8)
+      .map((m) => ({ role: m.role, content: m.content }));
+
+    const finalText = await streamAiCompletion({
+      systemPrompt,
+      messages: historyMsgs,
+      signal: state.aiAbort.signal,
+      maxTokens: 1800,
+      onDelta: (_delta, full) => {
+        state.aiChat[assistantIdx].content = full;
+        const bubble = $(`ai-msg-bubble-${assistantIdx}`);
+        if (bubble) {
+          bubble.innerHTML = renderAiMarkdown(full, validDates);
+          bindAiDateJumpChips(bubble);
+        }
+      },
+    });
+
+    state.aiChat[assistantIdx].content = finalText || '（模型未返回内容）';
+    saveChat(state.aiChat);
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      state.aiChat[assistantIdx].content =
+        (state.aiChat[assistantIdx].content || '').replace('正在检索你的 115 天记忆…', '') +
+        '\n\n*（已停止生成）*';
+      saveChat(state.aiChat);
+    } else {
+      state.aiChat[assistantIdx].content = `⚠️ 调用失败：${err.message}`;
+    }
+  } finally {
+    state.aiBusy = false;
+    state.aiAbort = null;
+    renderAiHub();
+  }
+}
+
+async function runSpecialReport() {
+  if (state.aiBusy) return;
+  if (!isAiConfigured()) {
+    showToast('请先在「设置」中配置 API Key');
+    switchView('settings');
+    return;
+  }
+  if (!state.index) {
+    showToast('手记数据尚未加载完成');
+    return;
+  }
+
+  const key = `${state.aiReportMode}_${state.aiScopeYm}`;
+  state.aiBusy = true;
+  state.aiAbort = new AbortController();
+  state.aiStreamingReport = { key, text: '正在翻阅你的手记并整理中…' };
+  renderAiHub();
+
+  const validDates = getValidDatesSet();
+  try {
+    const { systemPrompt, userPrompt } = await buildSpecialReportPrompt({
+      mode: state.aiReportMode,
+      scopeYm: state.aiScopeYm,
+      index: state.index,
+      loadDayEntry,
+      getUserNote,
+    });
+
+    const finalText = await streamAiCompletion({
+      systemPrompt,
+      messages: [{ role: 'user', content: userPrompt }],
+      signal: state.aiAbort.signal,
+      maxTokens: 2400,
+      onDelta: (_d, full) => {
+        state.aiStreamingReport = { key, text: full };
+        const body = $('ai-report-body');
+        if (body) {
+          body.innerHTML = renderAiMarkdown(full, validDates);
+          bindAiDateJumpChips(body);
+        }
+      },
+    });
+
+    saveReport(key, { text: finalText, mode: state.aiReportMode, scopeYm: state.aiScopeYm });
+    state.aiStreamingReport = null;
+    showToast('已生成并保存到本地');
+  } catch (err) {
+    state.aiStreamingReport = null;
+    showToast(err.message || '生成失败');
+  } finally {
+    state.aiBusy = false;
+    state.aiAbort = null;
+    renderAiHub();
+  }
+}
+
+/* ===========================
+   VIEW 4: COLORFUL MEMOIR / STATS
    =========================== */
 const DONUT_COLORS = ['#6366F1', '#14B8A6', '#F59E0B', '#3B82F6', '#EC4899', '#8B5CF6'];
 const HBAR_GRADIENTS = [
@@ -1147,6 +1601,9 @@ function switchView(viewName) {
   });
   if (viewName === 'calendar') {
     renderBookshelfArea();
+  } else if (viewName === 'ai') {
+    updateTopbar();
+    renderAiHub();
   } else {
     updateTopbar();
   }
@@ -1250,6 +1707,80 @@ function initEvents() {
     });
     state.dayCache.clear();
     showToast('已清除本地缓存');
+  });
+
+  // AI BYOK Settings
+  const syncAiFormUI = (aiCfg) => {
+    $('input-ai-baseurl').value = aiCfg.baseUrl || '';
+    $('input-ai-key').value = aiCfg.apiKey || '';
+    $('input-ai-model').value = aiCfg.model || '';
+    const presetMeta = AI_PRESETS[aiCfg.preset] || AI_PRESETS.custom;
+    $('input-ai-key').placeholder = presetMeta.keyPlaceholder || 'sk-...';
+    document.querySelectorAll('#ai-preset-chips .preset-chip').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.preset === aiCfg.preset);
+    });
+  };
+
+  let draftAiCfg = getAiConfig();
+  syncAiFormUI(draftAiCfg);
+
+  document.querySelectorAll('#ai-preset-chips .preset-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pKey = btn.dataset.preset;
+      const preset = AI_PRESETS[pKey];
+      if (!preset) return;
+      draftAiCfg = {
+        ...draftAiCfg,
+        preset: pKey,
+        provider: preset.provider,
+        baseUrl: preset.baseUrl || draftAiCfg.baseUrl,
+        model: preset.model || draftAiCfg.model,
+      };
+      if (pKey === 'custom' && preset.baseUrl === '') {
+        draftAiCfg.baseUrl = '';
+      }
+      syncAiFormUI(draftAiCfg);
+    });
+  });
+
+  const readAiFormValues = () => {
+    const preset = AI_PRESETS[draftAiCfg.preset] || AI_PRESETS.custom;
+    return {
+      preset: draftAiCfg.preset,
+      provider: preset.provider,
+      baseUrl: $('input-ai-baseurl').value.trim(),
+      apiKey: $('input-ai-key').value.trim(),
+      model: $('input-ai-model').value.trim(),
+    };
+  };
+
+  $('ai-config-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const next = readAiFormValues();
+    saveAiConfig(next);
+    draftAiCfg = next;
+    $('ai-form-feedback').textContent = isAiConfigured(next)
+      ? `已保存（${next.model}），现在可以去「搭档」页或手记补记里使用啦！`
+      : '已保存，但请补全 API Key 和模型名。';
+    updateTopbar();
+    renderAiHub();
+    showToast('AI 配置已保存');
+  });
+
+  $('btn-ai-test')?.addEventListener('click', async () => {
+    const next = readAiFormValues();
+    saveAiConfig(next);
+    draftAiCfg = next;
+    $('ai-form-feedback').textContent = '正在测试连接…';
+    try {
+      const reply = await testAiConnection(next);
+      $('ai-form-feedback').textContent = `✅ 连接成功！模型回复：「${reply}」`;
+      updateTopbar();
+      renderAiHub();
+      showToast('AI 接口连接成功');
+    } catch (err) {
+      $('ai-form-feedback').textContent = `❌ ${err.message}`;
+    }
   });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

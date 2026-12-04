@@ -85,12 +85,17 @@
         <div id="month-book-view" class="month-book-view hidden"></div>
       </section>
 
-      <!-- View 3: Rich Colorful Memoir / Insights -->
+      <!-- View 3: AI Companion Hub (Memory Q&A + Letters/Work Review + Insights) -->
+      <section id="view-ai" class="view">
+        <div id="ai-canvas" class="ai-canvas"></div>
+      </section>
+
+      <!-- View 4: Rich Colorful Memoir / Insights -->
       <section id="view-stats" class="view">
         <div id="stats-canvas" class="stats-canvas"></div>
       </section>
 
-      <!-- View 4: Settings -->
+      <!-- View 5: Settings -->
       <section id="view-settings" class="view">
         <div class="section-row">
           <span class="section-label">外观</span>
@@ -132,6 +137,40 @@
           <p class="form-note" id="form-feedback"></p>
         </form>
 
+        <div class="section-row" style="margin-top:16px">
+          <span class="section-label">AI 搭档接口（自带 API KEY）</span>
+        </div>
+        <form id="ai-config-form">
+          <div class="preset-chips" id="ai-preset-chips">
+            <button type="button" class="preset-chip" data-preset="gemini">Gemini 官方</button>
+            <button type="button" class="preset-chip" data-preset="deepseek">DeepSeek</button>
+            <button type="button" class="preset-chip" data-preset="openai">OpenAI</button>
+            <button type="button" class="preset-chip" data-preset="openrouter">OpenRouter</button>
+            <button type="button" class="preset-chip" data-preset="custom">自定义中转</button>
+          </div>
+          <div class="surface-card list-card">
+            <label class="input-row">
+              <span class="input-label">接口地址</span>
+              <input type="text" id="input-ai-baseurl" placeholder="https://api.deepseek.com/v1" autocomplete="off" />
+            </label>
+            <label class="input-row">
+              <span class="input-label">API Key</span>
+              <input type="password" id="input-ai-key" placeholder="AIza... 或 sk-..." autocomplete="off" />
+            </label>
+            <label class="input-row">
+              <span class="input-label">模型名称</span>
+              <input type="text" id="input-ai-model" placeholder="gemini-2.5-flash" autocomplete="off" />
+            </label>
+          </div>
+          <p class="form-note">API Key 仅保存在本机浏览器本地，请求直接发往所选大模型接口，不经过任何第三方服务器。每次问答会自动注入全量记忆索引 + 精读相关日期详情。</p>
+
+          <div class="surface-card list-card" style="margin-top:12px">
+            <button type="submit" class="action-row primary" id="btn-ai-save">保存 AI 配置</button>
+            <button type="button" class="action-row" id="btn-ai-test">测试连接</button>
+          </div>
+          <p class="form-note" id="ai-form-feedback"></p>
+        </form>
+
         <div class="section-row" style="margin-top:12px">
           <span class="section-label">安装到安卓桌面</span>
         </div>
@@ -158,6 +197,12 @@
           <rect width="18" height="18" x="3" y="4" rx="2.5"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/>
         </svg>
         <span>日历</span>
+      </button>
+      <button class="nav-btn nav-btn-ai" data-view="ai">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3c.7 4.7 4.3 8.3 9 9-4.7.7-8.3 4.3-9 9-.7-4.7-4.3-8.3-9-9 4.7-.7 8.3-4.3 9-9Z"/>
+        </svg>
+        <span>搭档</span>
       </button>
       <button class="nav-btn" data-view="stats">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
