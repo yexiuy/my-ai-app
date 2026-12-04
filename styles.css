@@ -2089,7 +2089,8 @@ html, body {
   border-radius: 50%;
   background: #FFFFFF;
   padding: 2px;
-  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.07);
+  border: 1.5px solid rgba(91, 103, 220, 0.16);
+  box-shadow: 0 6px 18px rgba(91, 103, 220, 0.14);
   object-fit: cover;
 }
 
@@ -2116,7 +2117,7 @@ html, body {
 .imsg-thread {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 11px;
 }
 
 .imsg-row {
@@ -2132,39 +2133,46 @@ html, body {
 }
 
 .imsg-bubble {
-  max-width: 82%;
-  padding: 9px 14px;
+  max-width: 84%;
+  padding: 11px 15px;
   font-size: 14.5px;
-  line-height: 1.5;
+  line-height: 1.58;
   word-break: break-word;
 }
 
 .imsg-row.user .imsg-bubble {
   background: var(--accent-grad);
   color: #FFFFFF;
-  border-radius: 19px 19px 5px 19px;
+  border-radius: 20px 20px 6px 20px;
+  box-shadow: 0 6px 18px rgba(91, 103, 220, 0.22);
 }
 
 .imsg-row.assistant .imsg-bubble {
-  background: #E9E9EB;
-  color: #111827;
-  border-radius: 19px 19px 19px 5px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid rgba(91, 103, 220, 0.11);
+  border-radius: 20px 20px 20px 6px;
+  box-shadow: 0 4px 16px rgba(30, 38, 82, 0.048), 0 1px 2px rgba(15, 23, 42, 0.02);
 }
 
 [data-theme="dark"] .imsg-row.assistant .imsg-bubble {
-  background: #262629;
+  background: #1D2030;
   color: #F8FAFC;
+  border-color: rgba(139, 150, 248, 0.16);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
 }
 
 .imsg-bubble code {
-  padding: 1px 5px;
+  padding: 1px 6px;
   border-radius: 6px;
-  background: rgba(15, 23, 42, 0.08);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 12.5px;
 }
 
-[data-theme="dark"] .imsg-bubble code {
-  background: rgba(255, 255, 255, 0.12);
+.imsg-row.user .imsg-bubble code {
+  background: rgba(255, 255, 255, 0.20);
+  color: #FFFFFF;
 }
 
 .imsg-dock {
@@ -2191,7 +2199,7 @@ html, body {
 
 .imsg-quick-pill {
   flex-shrink: 0;
-  border: 0.5px solid var(--hairline);
+  border: 1px solid rgba(91, 103, 220, 0.12);
   background: var(--surface);
   color: var(--ink-secondary);
   font-family: inherit;
@@ -2199,12 +2207,15 @@ html, body {
   font-weight: 500;
   padding: 6px 12px;
   border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(30, 38, 82, 0.035);
   cursor: pointer;
-  transition: transform 0.12s ease;
+  transition: transform 0.12s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .imsg-quick-pill:active {
   transform: scale(0.96);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .imsg-composer {
@@ -2212,10 +2223,16 @@ html, body {
   align-items: flex-end;
   gap: 8px;
   background: var(--surface);
-  border: 1px solid var(--hairline);
+  border: 1px solid rgba(91, 103, 220, 0.16);
   border-radius: 999px;
   padding: 5px 5px 5px 16px;
-  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 4px 18px rgba(30, 38, 82, 0.055);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.imsg-composer:focus-within {
+  border-color: rgba(91, 103, 220, 0.40);
+  box-shadow: 0 4px 20px rgba(91, 103, 220, 0.12);
 }
 
 .imsg-composer textarea {
@@ -2240,6 +2257,7 @@ html, body {
   border: none;
   background: var(--accent-grad);
   color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(91, 103, 220, 0.28);
   display: grid;
   place-items: center;
   flex-shrink: 0;
