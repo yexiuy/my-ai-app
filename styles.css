@@ -1,77 +1,73 @@
 :root {
-  /* Editorial Gallery Pastel Rainbow Tokens */
-  --bg: #F7F4EF;
+  /* RIZE + Apple Light Minimalist Tokens */
+  --bg: #F5F6FA;
   --surface: #FFFFFF;
-  --surface-muted: #EFEAE1;
+  --surface-muted: #EFF2F7;
   --hero-grad-1: #FFFFFF;
-  --hero-grad-2: #F6F0F9;
-  --hero-border: rgba(109, 89, 168, 0.14);
-  --ink: #1E1B1A;
-  --ink-secondary: #665E58;
-  --ink-tertiary: #9E968E;
-  --hairline: rgba(30, 27, 26, 0.068);
-  --accent: #6D59A8;
-  --accent-soft: rgba(109, 89, 168, 0.11);
-  --cobalt: #3E6CA6;
-  --cobalt-soft: rgba(62, 108, 166, 0.11);
-  --teal: #2D826E;
-  --teal-soft: rgba(45, 130, 110, 0.11);
-  --amber: #CC862C;
-  --amber-soft: rgba(204, 134, 44, 0.12);
-  --indigo: #6D59A8;
-  --indigo-soft: rgba(109, 89, 168, 0.11);
-  --rose: #C95B7E;
-  --rose-soft: rgba(201, 91, 126, 0.11);
-  --claude-bg: rgba(200, 100, 72, 0.11);
-  --claude-ink: #B85336;
-  --gemini-bg: rgba(62, 108, 166, 0.11);
-  --gemini-ink: #355F96;
-  --codex-bg: rgba(45, 130, 110, 0.11);
-  --codex-ink: #246E5C;
-  --green: #2D826E;
-  --danger: #C84B55;
-  --shadow: 0 8px 26px rgba(48, 38, 28, 0.048), 0 1px 2px rgba(48, 38, 28, 0.024);
-  --bar-bg: rgba(247, 244, 239, 0.88);
-  --nav-bg: rgba(255, 255, 255, 0.92);
+  --hero-grad-2: #EEF4FF;
+  --hero-border: rgba(59, 130, 246, 0.12);
+  --ink: #0F172A;
+  --ink-secondary: #5B687C;
+  --ink-tertiary: #94A3B8;
+  --hairline: rgba(15, 23, 42, 0.065);
+  --accent: #3B82F6;
+  --accent-soft: rgba(59, 130, 246, 0.10);
+  --teal: #0D9488;
+  --teal-soft: rgba(20, 184, 166, 0.11);
+  --amber: #D97706;
+  --amber-soft: rgba(245, 158, 11, 0.12);
+  --indigo: #4F46E5;
+  --indigo-soft: rgba(99, 102, 241, 0.10);
+  --rose: #E11D48;
+  --rose-soft: rgba(225, 29, 72, 0.09);
+  --claude-bg: rgba(217, 119, 87, 0.11);
+  --claude-ink: #C25938;
+  --gemini-bg: rgba(59, 130, 246, 0.10);
+  --gemini-ink: #2E64D8;
+  --codex-bg: rgba(16, 185, 129, 0.11);
+  --codex-ink: #047857;
+  --green: #10B981;
+  --danger: #EF4444;
+  --shadow: 0 6px 24px rgba(15, 23, 42, 0.042), 0 1px 2px rgba(15, 23, 42, 0.02);
+  --bar-bg: rgba(245, 246, 250, 0.86);
+  --nav-bg: rgba(255, 255, 255, 0.90);
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 [data-theme="dark"] {
-  --bg: #131115;
-  --surface: #1D1A21;
-  --surface-muted: #28242E;
-  --hero-grad-1: #221E29;
-  --hero-grad-2: #1D1A24;
-  --hero-border: rgba(159, 141, 217, 0.18);
-  --ink: #F7F4F0;
-  --ink-secondary: #AEA69E;
-  --ink-tertiary: #78706A;
-  --hairline: rgba(247, 244, 240, 0.085);
-  --accent: #A593DE;
-  --accent-soft: rgba(165, 147, 222, 0.17);
-  --cobalt: #7DA8DC;
-  --cobalt-soft: rgba(125, 168, 220, 0.17);
-  --teal: #57B59C;
-  --teal-soft: rgba(87, 181, 156, 0.17);
-  --amber: #E4AB58;
-  --amber-soft: rgba(228, 171, 88, 0.17);
-  --indigo: #A593DE;
-  --indigo-soft: rgba(165, 147, 222, 0.17);
-  --rose: #E584A1;
-  --rose-soft: rgba(229, 132, 161, 0.16);
-  --claude-bg: rgba(226, 138, 108, 0.18);
-  --claude-ink: #EEAA92;
-  --gemini-bg: rgba(125, 168, 220, 0.18);
-  --gemini-ink: #9DC0EC;
-  --codex-bg: rgba(87, 181, 156, 0.17);
-  --codex-ink: #7FD1BA;
-  --green: #57B59C;
-  --danger: #E57880;
-  --shadow: 0 8px 26px rgba(0, 0, 0, 0.38);
-  --bar-bg: rgba(19, 17, 21, 0.88);
-  --nav-bg: rgba(29, 26, 33, 0.94);
+  --bg: #0D0F13;
+  --surface: #171A21;
+  --surface-muted: #212631;
+  --hero-grad-1: #1A1F2B;
+  --hero-grad-2: #161C29;
+  --hero-border: rgba(96, 165, 250, 0.16);
+  --ink: #F8FAFC;
+  --ink-secondary: #9AA7BC;
+  --ink-tertiary: #64748B;
+  --hairline: rgba(248, 250, 252, 0.08);
+  --accent: #60A5FA;
+  --accent-soft: rgba(96, 165, 250, 0.16);
+  --teal: #2DD4BF;
+  --teal-soft: rgba(45, 212, 191, 0.16);
+  --amber: #FBBF24;
+  --amber-soft: rgba(251, 191, 36, 0.16);
+  --indigo: #818CF8;
+  --indigo-soft: rgba(129, 140, 248, 0.16);
+  --rose: #FB7185;
+  --rose-soft: rgba(251, 113, 133, 0.15);
+  --claude-bg: rgba(232, 139, 107, 0.18);
+  --claude-ink: #F2A68C;
+  --gemini-bg: rgba(96, 165, 250, 0.18);
+  --gemini-ink: #8AB8FF;
+  --codex-bg: rgba(52, 211, 153, 0.17);
+  --codex-ink: #6EE7B7;
+  --green: #34D399;
+  --danger: #F87171;
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --bar-bg: rgba(13, 15, 19, 0.86);
+  --nav-bg: rgba(23, 26, 33, 0.92);
 }
 
 * {
@@ -1298,10 +1294,10 @@ html, body {
   padding-top: 2px;
 }
 
-/* 1. Gallery Watercolor Milestone Banner + Completion Ring */
+/* 1. Pastel Gradient Milestone Banner + Completion Ring */
 .memoir-hero {
-  background: linear-gradient(135deg, #F5EEFA 0%, #FDF1F3 48%, #FBF3E4 100%);
-  border: 1px solid rgba(109, 89, 168, 0.14);
+  background: linear-gradient(135deg, #EEF4FF 0%, #F7EEFF 52%, #FFF2E8 100%);
+  border: 1px solid rgba(99, 102, 241, 0.12);
   border-radius: 24px;
   padding: 18px 18px;
   box-shadow: var(--shadow);
@@ -1312,8 +1308,8 @@ html, body {
 }
 
 [data-theme="dark"] .memoir-hero {
-  background: linear-gradient(135deg, #211D2D 0%, #2B1F27 52%, #29221B 100%);
-  border-color: rgba(165, 147, 222, 0.18);
+  background: linear-gradient(135deg, #1B2235 0%, #241D33 52%, #2B1F21 100%);
+  border-color: rgba(129, 140, 248, 0.18);
 }
 
 .memoir-hero-left {
@@ -1329,7 +1325,7 @@ html, body {
   border-radius: 50%;
   background: #FFFFFF;
   padding: 3px;
-  box-shadow: 0 6px 16px rgba(109, 89, 168, 0.15);
+  box-shadow: 0 6px 14px rgba(99, 102, 241, 0.14);
   flex-shrink: 0;
   object-fit: cover;
 }
@@ -1419,10 +1415,10 @@ html, body {
   flex-shrink: 0;
 }
 
-.kpi-icon.sky { background: var(--cobalt-soft); color: var(--cobalt); }
+.kpi-icon.sky { background: var(--accent-soft); color: var(--accent); }
 .kpi-icon.teal { background: var(--teal-soft); color: var(--teal); }
 .kpi-icon.amber { background: var(--amber-soft); color: var(--amber); }
-.kpi-icon.indigo { background: var(--rose-soft); color: var(--rose); }
+.kpi-icon.indigo { background: var(--indigo-soft); color: var(--indigo); }
 
 .kpi-label {
   font-size: 11.5px;
@@ -1597,17 +1593,17 @@ html, body {
 }
 
 .model-seg-gemini {
-  background: linear-gradient(90deg, #6E91C7, #6D59A8);
+  background: linear-gradient(90deg, #60A5FA, #4F46E5);
   border-radius: 999px;
 }
 
 .model-seg-claude {
-  background: linear-gradient(90deg, #E39274, #C45D41);
+  background: linear-gradient(90deg, #F59E6C, #D97757);
   border-radius: 999px;
 }
 
 .model-seg-codex {
-  background: linear-gradient(90deg, #5BA893, #2D826E);
+  background: linear-gradient(90deg, #34D399, #059669);
   border-radius: 999px;
 }
 
@@ -1670,17 +1666,17 @@ html, body {
   transform: scale(0.95);
 }
 
-.mood-chip.c0 { background: rgba(62, 108, 166, 0.11); color: #355F96; }
-.mood-chip.c1 { background: rgba(45, 130, 110, 0.11); color: #246E5C; }
-.mood-chip.c2 { background: rgba(204, 134, 44, 0.13); color: #A66A1B; }
-.mood-chip.c3 { background: rgba(109, 89, 168, 0.11); color: #5D4A94; }
-.mood-chip.c4 { background: rgba(201, 91, 126, 0.11); color: #B14668; }
+.mood-chip.c0 { background: #EEF4FF; color: #2E64D8; }
+.mood-chip.c1 { background: #E9F8F5; color: #0F766E; }
+.mood-chip.c2 { background: #FFF4E5; color: #B45309; }
+.mood-chip.c3 { background: #F5EEFF; color: #6D28D9; }
+.mood-chip.c4 { background: #FFF0F3; color: #BE123C; }
 
-[data-theme="dark"] .mood-chip.c0 { background: rgba(125, 168, 220, 0.17); color: #9DC0EC; }
-[data-theme="dark"] .mood-chip.c1 { background: rgba(87, 181, 156, 0.17); color: #7FD1BA; }
-[data-theme="dark"] .mood-chip.c2 { background: rgba(228, 171, 88, 0.17); color: #F0C47E; }
-[data-theme="dark"] .mood-chip.c3 { background: rgba(165, 147, 222, 0.17); color: #C2B4EC; }
-[data-theme="dark"] .mood-chip.c4 { background: rgba(229, 132, 161, 0.17); color: #F0A3BA; }
+[data-theme="dark"] .mood-chip.c0 { background: rgba(96, 165, 250, 0.16); color: #93C5FD; }
+[data-theme="dark"] .mood-chip.c1 { background: rgba(45, 212, 191, 0.16); color: #5EEAD4; }
+[data-theme="dark"] .mood-chip.c2 { background: rgba(251, 191, 36, 0.16); color: #FCD34D; }
+[data-theme="dark"] .mood-chip.c3 { background: rgba(167, 139, 250, 0.16); color: #C4B5FD; }
+[data-theme="dark"] .mood-chip.c4 { background: rgba(251, 113, 133, 0.16); color: #FDA4AF; }
 
 /* 6. Colorful Pastel Highlight Cards */
 .highlights-grid {
@@ -2078,20 +2074,20 @@ html, body {
 }
 
 .imsg-row.user .imsg-bubble {
-  background: var(--accent);
+  background: #007AFF;
   color: #FFFFFF;
   border-radius: 19px 19px 5px 19px;
 }
 
 .imsg-row.assistant .imsg-bubble {
-  background: #ECE7DF;
-  color: var(--ink);
+  background: #E9E9EB;
+  color: #111827;
   border-radius: 19px 19px 19px 5px;
 }
 
 [data-theme="dark"] .imsg-row.assistant .imsg-bubble {
-  background: #28242E;
-  color: #F7F4F0;
+  background: #262629;
+  color: #F8FAFC;
 }
 
 .imsg-bubble code {
@@ -2176,7 +2172,7 @@ html, body {
   height: 30px;
   border-radius: 50%;
   border: none;
-  background: var(--accent);
+  background: #007AFF;
   color: #FFFFFF;
   display: grid;
   place-items: center;
