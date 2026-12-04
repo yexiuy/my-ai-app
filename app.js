@@ -683,9 +683,6 @@ async function renderTodayView() {
             <span class="hero-date">${escapeHtml(formatShortDate(entry.date))} · ${escapeHtml(entry.weekday || '')}${entry.activeWindow ? ` · ${escapeHtml(entry.activeWindow.replace('-', '–'))}` : ''}</span>
             <span class="hero-mood">${escapeHtml(entry.mood?.emoji || '✨')} ${escapeHtml(entry.mood?.label || '')}</span>
           </div>
-          <h1 class="hero-title">${escapeHtml(entry.title)}</h1>
-          <p class="hero-summary">${escapeHtml(entry.journal || '')}</p>
-          ${renderActivityCurveSvg(entry.hourlyActivity, entry.peakHour)}
           <div class="hero-metrics-bar" aria-label="今日数据">
             <div class="hero-metric-item">
               <div class="hero-metric-val">${st.userMessages || 0}<span class="hero-metric-unit">次</span></div>
@@ -699,6 +696,11 @@ async function renderTodayView() {
               <div class="hero-metric-val">${events.length}<span class="hero-metric-unit">件</span></div>
               <div class="hero-metric-lbl">完成事项</div>
             </div>
+          </div>
+          ${renderActivityCurveSvg(entry.hourlyActivity, entry.peakHour)}
+          <div class="hero-story">
+            <h1 class="hero-title">${escapeHtml(entry.title)}</h1>
+            <p class="hero-summary">${escapeHtml(entry.journal || '')}</p>
           </div>
         </section>
       </div>
