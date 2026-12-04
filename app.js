@@ -1318,31 +1318,110 @@ function renderStats() {
     .map((m) => `<span class="model-stat-item">${renderModelPill(m.name)} <strong>${m.count}</strong> 项</span>`)
     .join('');
 
-  // Colorful Highlight Cards (show latest 12 initially, expandable for full archive)
-  const allHighlightDays = days.filter((d) => d.highlight);
-  const renderHighlights = (limit) => {
-    const shown = limit ? allHighlightDays.slice(0, limit) : allHighlightDays;
-    return (
-      shown
-        .map(
-          (d, i) => `
-          <article class="hl-card t${i % 5}" data-date="${escapeHtml(d.date)}">
-            <div class="hl-emoji" aria-hidden="true">${escapeHtml(d.mood?.emoji || '✨')}</div>
-            <div class="hl-body">
-              <div class="hl-date">${escapeHtml(formatShortDate(d.date))} · ${escapeHtml(d.weekday)}</div>
-              <div class="hl-text">${escapeHtml(d.highlight)}</div>
+  // Interactive Skill Tree (replaces Highlights wall)
+  const skillTree = s.skillTree || { unlockedCount: 0, totalNodes: 0, totalLevel: 0, branches: [] };
+  const allSkillNodes = [];
+  for (const b of skillTree.branches || []) {
+    for (const n of b.nodes || []) {
+      allSkillNodes.push({ ...n, branchName: b.fullName || b.name, branchColor: b.color });
+    }
+  }
+  let selectedSkillId =
+    allSkillNodes.find((n) => n.id === 'pwa_ship' && n.unlocked)?.id ||
+    allSkillNodes.find((n) => n.unlocked)?.id ||
+    allSkillNodes[0]?.id ||
+    null;
+
+  const renderSkillInspector = (nodeId) => {
+    const n = allSkillNodes.find((x) => x.id === nodeId);
+    if (!n) return '';
+    const pctBar = n.unlocked ? Math.min(100, Math.round((n.level / (n.maxLevel || 5)) * 100)) : 0;
+    const lvLabel = !n.unlocked ? '待点亮' : n.level >= 5 ? 'MAX 满级' : `Lv.${n.level} / 5`;
+    const dateChips = (n.milestoneDates || [])
+      .map(
+        (dt) =>
+          `<button type="button" class="sk-date-chip" data-sk-date="${escapeHtml(dt)}">📅 ${escapeHtml(formatShortDate(dt))} ›</button>`
+      )
+      .join('');
+    return `
+      <div class="sk-inspector" style="--sk-color:${n.branchColor}">
+        <div class="sk-ins-top">
+          <div class="sk-ins-title-wrap">
+            <span class="sk-ins-icon">${escapeHtml(n.icon || '✦')}</span>
+            <div>
+              <div class="sk-ins-name">${escapeHtml(n.name)} <span class="sk-ins-branch">${escapeHtml(n.branchName)}</span></div>
+              <div class="sk-ins-sub">${
+                n.unlocked
+                  ? `实战 ${n.xp} 次 · 首次点亮 ${formatShortDate(n.firstDate)}`
+                  : '尚未解锁 · 写下对应主题手记后自动点亮'
+              }</div>
             </div>
-            <span style="color:var(--ink-tertiary)">›</span>
-          </article>
-        `
-        )
-        .join('') +
-      (limit && allHighlightDays.length > limit
-        ? `<button type="button" class="hl-more-btn" id="hl-show-all">展开全部 ${allHighlightDays.length} 天高光</button>`
-        : '')
-    );
+          </div>
+          <span class="sk-ins-lv ${n.level >= 5 ? 'max' : n.unlocked ? '' : 'locked'}">${lvLabel}</span>
+        </div>
+        <div class="sk-ins-bar"><div class="sk-ins-bar-fill" style="width:${pctBar}%"></div></div>
+        <p class="sk-ins-desc">${escapeHtml(n.desc || '')}</p>
+        ${dateChips ? `<div class="sk-ins-dates">${dateChips}</div>` : ''}
+      </div>
+    `;
   };
-  const highlightsHtml = renderHighlights(12);
+
+  const renderSkillTreeColumns = (activeId) => {
+    const branches = skillTree.branches || [];
+    if (!branches.length) return `<div style="text-align:center;padding:16px;color:var(--ink-tertiary);font-size:12.5px">同步最新索引后展示技能树</div>`;
+
+    const svgCanopy = `
+      <svg class="sk-canopy-svg" viewBox="0 0 320 34" preserveAspectRatio="none" aria-hidden="true">
+        ${branches
+          .map((b, i) => {
+            const tx = 40 + i * 80;
+            return `<path d="M 160 2 C 160 18, ${tx} 14, ${tx} 34" fill="none" stroke="${b.color}" stroke-width="2" stroke-opacity="0.48" stroke-linecap="round"/>`;
+          })
+          .join('')}
+        <circle cx="160" cy="3" r="3" fill="var(--indigo)"/>
+      </svg>
+    `;
+
+    const colsHtml = branches
+      .map((b) => {
+        const nodesHtml = (b.nodes || [])
+          .map((n, idx) => {
+            const isSel = n.id === activeId;
+            const isMax = n.level >= 5;
+            const badgeText = !n.unlocked ? '🔒' : isMax ? 'MAX' : `Lv.${n.level}`;
+            const stemHtml =
+              idx > 0
+                ? `<div class="sk-stem ${n.unlocked ? 'lit' : 'dim'}" style="--sk-color:${b.color}"></div>`
+                : '';
+            return `
+              ${stemHtml}
+              <button type="button" class="sk-node ${n.unlocked ? 'unlocked' : 'locked'} ${isMax ? 'max' : ''} ${isSel ? 'selected' : ''}" data-sk-id="${escapeHtml(n.id)}" style="--sk-color:${b.color}">
+                <span class="sk-orb">
+                  <span class="sk-orb-emoji">${escapeHtml(n.icon || '✦')}</span>
+                  <span class="sk-lv-tag ${isMax ? 'max' : ''}">${badgeText}</span>
+                </span>
+                <span class="sk-node-lbl">${escapeHtml(n.name)}</span>
+              </button>
+            `;
+          })
+          .join('');
+        return `
+          <div class="sk-col" style="--sk-color:${b.color}">
+            <div class="sk-col-head">${escapeHtml(b.name)}</div>
+            <div class="sk-col-nodes">${nodesHtml}</div>
+          </div>
+        `;
+      })
+      .join('');
+
+    return `
+      <div class="sk-root-wrap">
+        <span class="sk-root-pill">🌱 ${s.firstDate ? escapeHtml(s.firstDate.replace(/-/g, '.')) : '起点'} · 成长起点</span>
+      </div>
+      ${svgCanopy}
+      <div class="sk-grid">${colsHtml}</div>
+    `;
+  };
 
   const calcCompanionDays = (firstDateStr) => {
     if (!firstDateStr) return s.totalDays || 0;
@@ -1451,12 +1530,15 @@ function renderStats() {
       </div>
     </section>
 
-    <!-- 6. Colorful Highlight Cards -->
-    <div class="section-row">
-      <span class="section-label">高光瞬间</span>
-      <span class="section-meta">点击翻阅手记</span>
-    </div>
-    <div class="highlights-grid" id="highlights-wall">${highlightsHtml}</div>
+    <!-- 6. Interactive 4-Branch Skill Tree -->
+    <section class="surface-card chart-card skill-tree-card">
+      <div class="chart-head">
+        <h3 class="chart-title">成长技能树</h3>
+        <span class="chart-hint-pill">Lv.${skillTree.totalLevel || 0} · ${skillTree.unlockedCount || 0}/${skillTree.totalNodes || 16} 已点亮</span>
+      </div>
+      <div id="skill-tree-stage">${renderSkillTreeColumns(selectedSkillId)}</div>
+      <div id="skill-inspector-slot">${renderSkillInspector(selectedSkillId)}</div>
+    </section>
   `;
 
   const dayLookup = new Map(days.map((d) => [d.date, d]));
@@ -1482,16 +1564,20 @@ function renderStats() {
   };
   bindLineClicks();
 
-  const bindHlClicks = () => {
-    $('highlights-wall')?.querySelectorAll('.hl-card').forEach((card) => {
-      card.addEventListener('click', () => openDay(card.dataset.date));
+  const bindSkillTreeEvents = () => {
+    $('skill-tree-stage')?.querySelectorAll('.sk-node').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedSkillId = btn.dataset.skId;
+        $('skill-tree-stage').innerHTML = renderSkillTreeColumns(selectedSkillId);
+        $('skill-inspector-slot').innerHTML = renderSkillInspector(selectedSkillId);
+        bindSkillTreeEvents();
+      });
     });
-    $('hl-show-all')?.addEventListener('click', () => {
-      $('highlights-wall').innerHTML = renderHighlights(0);
-      bindHlClicks();
+    $('skill-inspector-slot')?.querySelectorAll('.sk-date-chip').forEach((chip) => {
+      chip.addEventListener('click', () => openDay(chip.dataset.skDate));
     });
   };
-  bindHlClicks();
+  bindSkillTreeEvents();
 }
 
 function switchView(viewName) {
