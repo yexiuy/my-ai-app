@@ -381,18 +381,20 @@ html, body {
   font-variant-numeric: tabular-nums;
 }
 
-/* 2. 3 Minimal White Metric Tiles */
+/* 2. Unified Editorial 3-Column Metric Bar */
 .metrics-trio {
+  background: var(--surface);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  padding: 15px 6px;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  align-items: center;
 }
 
 .metric-tile {
-  background: var(--surface);
-  border-radius: 18px;
-  padding: 14px 10px 12px;
-  box-shadow: var(--shadow);
+  position: relative;
+  padding: 0 8px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -400,38 +402,37 @@ html, body {
   gap: 5px;
 }
 
-.metric-icon-ring {
-  width: 32px;
-  height: 32px;
-  border-radius: 11px;
-  display: grid;
-  place-items: center;
+.metric-tile + .metric-tile::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 5px;
+  bottom: 5px;
+  width: 0.5px;
+  background: var(--hairline);
 }
 
-.metric-icon-ring.amber { background: var(--amber-soft); color: var(--amber); }
-.metric-icon-ring.indigo { background: var(--indigo-soft); color: var(--indigo); }
-.metric-icon-ring.teal { background: var(--teal-soft); color: var(--teal); }
-
 .metric-value {
-  font-size: 19px;
+  font-size: 21px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
 
 .metric-unit {
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 500;
-  color: var(--ink-secondary);
-  margin-left: 1px;
+  color: var(--ink-tertiary);
+  margin-left: 2px;
 }
 
 .metric-label {
   font-size: 11.5px;
-  color: var(--ink-secondary);
+  color: var(--ink-tertiary);
   font-weight: 500;
+  letter-spacing: 0.01em;
 }
 
 /* 3. Section Row */

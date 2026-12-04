@@ -677,23 +677,14 @@ async function renderTodayView() {
 
       <section class="metrics-trio" aria-label="今日数据">
         <div class="metric-tile">
-          <div class="metric-icon-ring amber" aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          </div>
           <div class="metric-value">${st.userMessages || 0}<span class="metric-unit">次</span></div>
           <div class="metric-label">今日对话</div>
         </div>
         <div class="metric-tile">
-          <div class="metric-icon-ring indigo" aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-          </div>
           <div class="metric-value">${tok.val}<span class="metric-unit">${tok.unit}</span></div>
           <div class="metric-label">消耗算力</div>
         </div>
         <div class="metric-tile">
-          <div class="metric-icon-ring teal" aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-          </div>
           <div class="metric-value">${events.length}<span class="metric-unit">件</span></div>
           <div class="metric-label">完成事项</div>
         </div>
