@@ -190,9 +190,9 @@ function updateTopbar() {
       subEl.textContent = s ? `${s.totalDays} 天有记录` : '';
     }
   } else if (state.activeView === 'ai') {
-    titleEl.textContent = '手记搭档';
+    titleEl.textContent = '搭档';
     const aiCfg = getAiConfig();
-    subEl.textContent = isAiConfigured(aiCfg) ? aiCfg.model : '未配置 API';
+    subEl.textContent = isAiConfigured(aiCfg) ? aiCfg.model : '';
   } else if (state.activeView === 'stats') {
     titleEl.textContent = '回顾';
     subEl.textContent =
@@ -878,13 +878,13 @@ function renderOpenedMonthBook(ym) {
 }
 
 /* ===========================
-   VIEW 3: AI COMPANION HUB (FEATURES 1, 2, 4)
+   VIEW 3: AI COMPANION HUB (APPLE iMESSAGE STYLE + STUDIO)
    =========================== */
-const AI_STARTER_PROMPTS = [
-  '🔍 我 9 月研究穿刺珠宝和竞对独立站时总结过什么？',
-  '🎮 我之前做广东麻将项目踩过哪些坑？最后怎么解决的？',
-  '📊 这半年我折腾过哪些飞书多维表格、妙搭和 MCP 工具？',
-  '🧭 帮我看看从 5 月到现在，我的技能树是怎么一步步进化的？',
+const AI_QUICK_CHIPS = [
+  { label: '穿刺珠宝调研', query: '我9月研究穿刺珠宝和竞对独立站时总结过什么？' },
+  { label: '广东麻将踩坑', query: '我之前做广东麻将项目踩过哪些坑？最后怎么解决的？' },
+  { label: '飞书与 MCP', query: '这半年我折腾过哪些飞书多维表格、妙搭和 MCP 工具？' },
+  { label: '技能树进化', query: '帮我看看从5月到现在，我的技能树是怎么一步步进化的？' },
 ];
 
 function getValidDatesSet() {
@@ -904,28 +904,15 @@ function renderAiHub() {
   const canvas = $('ai-canvas');
   if (!canvas) return;
 
-  const configured = isAiConfigured();
   const s = state.index?.summary;
   const totalDays = s?.totalDays || 0;
   const latestMonth = (state.index?.days?.[0]?.date || '2026-12-01').slice(5, 7);
   const validDates = getValidDatesSet();
 
-  const setupBannerHtml = !configured
-    ? `
-      <div class="ai-setup-banner">
-        <div class="ai-setup-text">
-          <strong>连接你自己的 API Key</strong>
-          支持 Gemini 官方 / DeepSeek / OpenAI / 中转站，Key 仅保存在手机本地。
-        </div>
-        <button type="button" class="ai-setup-btn" id="ai-goto-settings">去配置</button>
-      </div>
-    `
-    : '';
-
   const segBarHtml = `
     <div class="ai-seg-bar" role="tablist">
-      <button type="button" class="ai-seg-btn ${state.aiSubTab === 'chat' ? 'active' : ''}" data-ai-tab="chat">💬 记忆问答</button>
-      <button type="button" class="ai-seg-btn ${state.aiSubTab === 'studio' ? 'active' : ''}" data-ai-tab="studio">✨ 复盘与洞察</button>
+      <button type="button" class="ai-seg-btn ${state.aiSubTab === 'chat' ? 'active' : ''}" data-ai-tab="chat">记忆问答</button>
+      <button type="button" class="ai-seg-btn ${state.aiSubTab === 'studio' ? 'active' : ''}" data-ai-tab="studio">复盘与洞察</button>
     </div>
   `;
 
@@ -933,51 +920,61 @@ function renderAiHub() {
 
   if (state.aiSubTab === 'chat') {
     const hasHistory = state.aiChat.length > 0;
+
+    const contactHeaderHtml = `
+      <div class="imsg-header">
+        <img class="imsg-avatar" src="./assets/cats/${latestMonth}.png" alt="手记搭档" />
+        <div class="imsg-meta">${totalDays} 天记忆${hasHistory ? ' · <button type="button" class="imsg-clear-link" id="ai-clear-chat">清空</button>' : ''}</div>
+      </div>
+    `;
+
     const threadHtml = hasHistory
-      ? `<div class="ai-chat-thread" id="ai-chat-thread">
+      ? `<div class="imsg-thread" id="ai-chat-thread">
           ${state.aiChat
             .map(
               (m, idx) => `
-              <div class="ai-msg ${m.role}">
-                <div class="ai-bubble" id="ai-msg-bubble-${idx}">
-                  ${m.role === 'assistant' ? renderAiMarkdown(m.content || '正在思考…', validDates) : escapeHtml(m.content)}
+              <div class="imsg-row ${m.role}">
+                <div class="imsg-bubble" id="ai-msg-bubble-${idx}">
+                  ${m.role === 'assistant' ? renderAiMarkdown(m.content || '…', validDates) : escapeHtml(m.content)}
                 </div>
-                ${
-                  m.role === 'assistant' && m.recalled?.length
-                    ? `<div class="ai-recalled-note">🧠 全量 ${totalDays} 天索引 · 精读 ${m.recalled.map(formatShortDate).join('、')}</div>`
-                    : ''
-                }
               </div>
             `
             )
             .join('')}
         </div>`
-      : `<div class="ai-welcome-card">
-          <img class="ai-welcome-cat" src="./assets/cats/${latestMonth}.png" alt="小猫搭档" />
-          <h2 class="ai-welcome-title">问问过去的自己</h2>
-          <p class="ai-welcome-sub">已装载你全部 <strong>${totalDays} 天 · ${s?.totalEvents || 0} 件事</strong> 的记忆索引，提问时会自动精读最相关日期的完整细节，并附上可跳转日期胶囊。</p>
-          <div class="ai-prompt-chips">
-            ${AI_STARTER_PROMPTS.map(
-              (q) => `<button type="button" class="ai-prompt-chip" data-quick-q="${escapeHtml(q.replace(/^[^\u4e00-\u9fffA-Za-z0-9]+/, ''))}">${escapeHtml(q)}</button>`
-            ).join('')}
+      : `<div class="imsg-thread" id="ai-chat-thread">
+          <div class="imsg-row assistant">
+            <div class="imsg-bubble">想翻哪天的记忆，直接问我就好。</div>
           </div>
         </div>`;
 
+    const quickChipsHtml = !hasHistory
+      ? `<div class="imsg-quick-row">
+          ${AI_QUICK_CHIPS.map(
+            (c) => `<button type="button" class="imsg-quick-pill" data-quick-q="${escapeHtml(c.query)}">${escapeHtml(c.label)}</button>`
+          ).join('')}
+        </div>`
+      : '';
+
     bodyHtml = `
-      <div class="ai-mem-status">
-        <span class="ai-mem-pill">🧠 记忆已就绪：全量 ${totalDays} 天 + 按需精读</span>
-        ${hasHistory ? `<button type="button" class="ai-clear-btn" id="ai-clear-chat">清空对话</button>` : ''}
-      </div>
-      ${threadHtml}
-      <div class="ai-composer">
-        <textarea id="ai-chat-input" rows="1" placeholder="问任何关于你过去 ${totalDays} 天的事…"></textarea>
-        <button type="button" class="ai-send-btn ${state.aiBusy ? 'stop' : ''}" id="ai-send-btn" aria-label="${state.aiBusy ? '停止生成' : '发送'}">
-          ${
-            state.aiBusy
-              ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`
-              : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>`
-          }
-        </button>
+      <div class="imsg-shell">
+        <div class="imsg-stage">
+          ${contactHeaderHtml}
+          ${threadHtml}
+        </div>
+        <div class="imsg-dock">
+          ${quickChipsHtml}
+          <div class="imsg-composer">
+            <textarea id="ai-chat-input" rows="1" placeholder="发消息…"></textarea>
+            <button type="button" class="imsg-send-btn ${state.aiBusy ? 'stop' : ''}" id="ai-send-btn" aria-label="${state.aiBusy ? '停止' : '发送'}">
+              ${
+                state.aiBusy
+                  ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`
+                  : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>`
+              }
+            </button>
+          </div>
+        </div>
       </div>
     `;
   } else {
@@ -1052,10 +1049,9 @@ function renderAiHub() {
     `;
   }
 
-  canvas.innerHTML = setupBannerHtml + segBarHtml + bodyHtml;
+  canvas.innerHTML = segBarHtml + bodyHtml;
 
   // Bind common handlers
-  $('ai-goto-settings')?.addEventListener('click', () => switchView('settings'));
   canvas.querySelectorAll('.ai-seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.aiSubTab = btn.dataset.aiTab;
@@ -1071,7 +1067,7 @@ function renderAiHub() {
       renderAiHub();
       showToast('已清空对话');
     });
-    canvas.querySelectorAll('.ai-prompt-chip').forEach((btn) => {
+    canvas.querySelectorAll('.imsg-quick-pill').forEach((btn) => {
       btn.addEventListener('click', () => sendAiChatMessage(btn.dataset.quickQ));
     });
     const input = $('ai-chat-input');

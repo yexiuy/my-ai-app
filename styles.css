@@ -1938,191 +1938,199 @@ html, body {
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
 }
 
-.ai-mem-status {
+/* Apple iMessage Minimalist Chat UI */
+.imsg-shell {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: var(--surface);
-  border: 0.5px solid var(--hairline);
-  font-size: 11.8px;
-  color: var(--ink-secondary);
+  min-height: calc(100dvh - 196px - var(--safe-top) - var(--safe-bottom));
+  gap: 14px;
 }
 
-.ai-mem-pill {
+.imsg-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.imsg-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 0 4px;
+}
+
+.imsg-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  padding: 2px;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.07);
+  object-fit: cover;
+}
+
+.imsg-meta {
+  font-size: 11.5px;
+  color: var(--ink-tertiary);
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  min-width: 0;
+  gap: 4px;
 }
 
-.ai-clear-btn {
+.imsg-clear-link {
   border: none;
   background: transparent;
   color: var(--ink-tertiary);
   font-family: inherit;
   font-size: 11.5px;
+  padding: 0 2px;
   cursor: pointer;
-  padding: 2px 6px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
-.ai-welcome-card {
-  background: var(--surface);
-  border-radius: 20px;
-  padding: 18px 16px;
-  box-shadow: var(--shadow);
-  text-align: center;
-}
-
-.ai-welcome-cat {
-  width: 54px;
-  height: 54px;
-  border-radius: 50%;
-  background: #FFFFFF;
-  padding: 2px;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
-  margin-bottom: 8px;
-}
-
-.ai-welcome-title {
-  margin: 0 0 4px;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.ai-welcome-sub {
-  margin: 0 0 14px;
-  font-size: 12.5px;
-  color: var(--ink-secondary);
-  line-height: 1.55;
-}
-
-.ai-prompt-chips {
+.imsg-thread {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  text-align: left;
+  gap: 8px;
 }
 
-.ai-prompt-chip {
-  border: 1px solid var(--hairline);
-  background: var(--bg);
-  color: var(--ink);
-  font-family: inherit;
-  font-size: 12.8px;
-  padding: 9px 12px;
-  border-radius: 12px;
-  cursor: pointer;
-  text-align: left;
-  transition: transform 0.12s ease, border-color 0.15s ease;
-}
-
-.ai-prompt-chip:active {
-  transform: scale(0.985);
-}
-
-.ai-chat-thread {
+.imsg-row {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
 }
 
-.ai-msg {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.imsg-row.user {
+  justify-content: flex-end;
 }
 
-.ai-msg.user {
-  align-items: flex-end;
+.imsg-row.assistant {
+  justify-content: flex-start;
 }
 
-.ai-msg.assistant {
-  align-items: flex-start;
-}
-
-.ai-bubble {
-  max-width: 92%;
-  padding: 11px 14px;
-  border-radius: 18px;
-  font-size: 13.6px;
-  line-height: 1.62;
+.imsg-bubble {
+  max-width: 82%;
+  padding: 9px 14px;
+  font-size: 14.5px;
+  line-height: 1.5;
   word-break: break-word;
 }
 
-.ai-msg.user .ai-bubble {
-  background: linear-gradient(135deg, #3B82F6, #6366F1);
+.imsg-row.user .imsg-bubble {
+  background: #007AFF;
   color: #FFFFFF;
-  border-bottom-right-radius: 6px;
+  border-radius: 19px 19px 5px 19px;
 }
 
-.ai-msg.assistant .ai-bubble {
+.imsg-row.assistant .imsg-bubble {
+  background: #E9E9EB;
+  color: #111827;
+  border-radius: 19px 19px 19px 5px;
+}
+
+[data-theme="dark"] .imsg-row.assistant .imsg-bubble {
+  background: #262629;
+  color: #F8FAFC;
+}
+
+.imsg-bubble code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.08);
+  font-size: 12.5px;
+}
+
+[data-theme="dark"] .imsg-bubble code {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.imsg-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: sticky;
+  bottom: calc(68px + var(--safe-bottom));
+  z-index: 15;
+  padding-top: 4px;
+}
+
+.imsg-quick-row {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 1px;
+}
+
+.imsg-quick-row::-webkit-scrollbar {
+  display: none;
+}
+
+.imsg-quick-pill {
+  flex-shrink: 0;
+  border: 0.5px solid var(--hairline);
   background: var(--surface);
-  color: var(--ink);
-  box-shadow: var(--shadow);
-  border-bottom-left-radius: 6px;
-  width: 100%;
-  max-width: 100%;
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 12.2px;
+  font-weight: 500;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.12s ease;
 }
 
-.ai-recalled-note {
-  font-size: 11px;
-  color: var(--ink-tertiary);
-  padding: 0 4px;
+.imsg-quick-pill:active {
+  transform: scale(0.96);
 }
 
-.ai-composer {
+.imsg-composer {
   display: flex;
   align-items: flex-end;
   gap: 8px;
   background: var(--surface);
   border: 1px solid var(--hairline);
-  border-radius: 18px;
-  padding: 8px 8px 8px 13px;
-  box-shadow: var(--shadow);
-  position: sticky;
-  bottom: calc(68px + var(--safe-bottom));
-  z-index: 15;
+  border-radius: 999px;
+  padding: 5px 5px 5px 16px;
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
 }
 
-.ai-composer textarea {
+.imsg-composer textarea {
   flex: 1;
   border: none;
   background: transparent;
   color: var(--ink);
   font-family: inherit;
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: 14.5px;
+  line-height: 1.4;
   resize: none;
   outline: none;
-  max-height: 100px;
+  max-height: 96px;
   min-height: 22px;
-  padding: 4px 0;
+  padding: 5px 0;
 }
 
-.ai-send-btn {
-  width: 34px;
-  height: 34px;
+.imsg-send-btn {
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   border: none;
-  background: var(--indigo);
+  background: #007AFF;
   color: #FFFFFF;
   display: grid;
   place-items: center;
   flex-shrink: 0;
   cursor: pointer;
+  margin-bottom: 1px;
 }
 
-.ai-send-btn.stop {
+.imsg-send-btn.stop {
   background: var(--rose);
 }
 
-.ai-send-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+.imsg-send-btn:active {
+  transform: scale(0.92);
 }
 
 /* Clickable Date Citation Pill inside AI output */
