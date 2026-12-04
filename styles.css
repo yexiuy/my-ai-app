@@ -1,16 +1,17 @@
 :root {
-  /* Glacier White + Low-Noise Mist Blue-Violet Tokens */
-  --bg: #F5F7FB;
+  /* Glacier White + Editorial Gallery Luxury Tokens */
+  --bg: #F7F8FB;
   --surface: #FFFFFF;
   --surface-muted: #EEF1F8;
   --hero-grad-1: #FFFFFF;
-  --hero-grad-2: #F1F2FE;
-  --hero-grad-3: #F7F2FD;
-  --hero-border: rgba(91, 103, 220, 0.13);
+  --hero-grad-2: #F4F5FE;
+  --hero-grad-3: #F8F3FD;
+  --hero-border: rgba(91, 103, 220, 0.12);
+  --card-border: rgba(15, 23, 42, 0.045);
   --ink: #0F172A;
   --ink-secondary: #5B687C;
   --ink-tertiary: #94A3B8;
-  --hairline: rgba(15, 23, 42, 0.065);
+  --hairline: rgba(15, 23, 42, 0.06);
   --accent: #5B67DC;
   --accent-soft: rgba(91, 103, 220, 0.10);
   --accent-grad: linear-gradient(135deg, #5B7CFA 0%, #736AE8 55%, #9B7CF2 100%);
@@ -30,10 +31,11 @@
   --codex-ink: #047857;
   --green: #10B981;
   --danger: #EF4444;
-  --shadow: 0 6px 24px rgba(30, 38, 82, 0.042), 0 1px 2px rgba(15, 23, 42, 0.02);
-  --bar-bg: rgba(245, 247, 251, 0.86);
-  --nav-bg: rgba(255, 255, 255, 0.90);
+  --shadow: 0 10px 30px rgba(24, 32, 72, 0.036), 0 1px 2px rgba(15, 23, 42, 0.018);
+  --bar-bg: rgba(247, 248, 251, 0.88);
+  --nav-bg: rgba(255, 255, 255, 0.92);
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif;
+  --font-serif: "Newsreader", "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", Georgia, "Times New Roman", serif;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -46,6 +48,7 @@
   --hero-grad-2: #191B2C;
   --hero-grad-3: #201C2F;
   --hero-border: rgba(139, 150, 248, 0.18);
+  --card-border: rgba(248, 250, 252, 0.06);
   --ink: #F8FAFC;
   --ink-secondary: #9AA7BC;
   --ink-tertiary: #64748B;
@@ -125,9 +128,10 @@ html, body {
 }
 
 .topbar-title {
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
 }
 
 .topbar-sub {
@@ -219,7 +223,7 @@ html, body {
 .today-canvas {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 /* 0. Quick Date Strip (Top Thumb-Reach 7-Col Flush Strip) */
@@ -289,13 +293,13 @@ html, body {
   opacity: 1;
 }
 
-/* 1. Airy Light Minimalist Hero Card + Mist Blue-Violet Glass Gradient */
+/* 1. Airy Editorial Hero Card + Mist Blue-Violet Silk Gradient */
 .hero-card {
-  background: linear-gradient(152deg, var(--hero-grad-1) 0%, var(--hero-grad-2) 62%, var(--hero-grad-3) 100%);
+  background: linear-gradient(152deg, var(--hero-grad-1) 0%, var(--hero-grad-2) 64%, var(--hero-grad-3) 100%);
   border: 1px solid var(--hero-border);
   color: var(--ink);
   border-radius: 24px;
-  padding: 18px 18px 14px;
+  padding: 22px 20px 18px;
   box-shadow: var(--shadow);
 }
 
@@ -303,13 +307,14 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 
 .hero-date {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--ink-tertiary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -319,35 +324,47 @@ html, body {
   gap: 4px;
   padding: 3px 10px;
   border-radius: 999px;
-  background: var(--surface);
-  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 0.5px solid rgba(91, 103, 220, 0.14);
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--ink-secondary);
 }
 
+[data-theme="dark"] .hero-mood {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(139, 150, 248, 0.18);
+}
+
 .hero-title {
-  margin: 0 0 6px;
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.32;
+  margin: 0 0 9px;
+  font-family: var(--font-serif);
+  font-size: 21.5px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  line-height: 1.4;
   color: var(--ink);
 }
 
 .hero-summary {
-  margin: 0 0 14px;
-  font-size: 13.5px;
-  line-height: 1.62;
+  margin: 0 0 18px;
+  font-size: 13.8px;
+  line-height: 1.72;
   color: var(--ink-secondary);
 }
 
 /* Smooth SVG Activity Curve inside Hero */
 .curve-box {
-  background: color-mix(in srgb, var(--surface) 74%, transparent);
-  border: 0.5px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.58);
+  border: none;
   border-radius: 16px;
-  padding: 10px 12px 8px;
+  padding: 12px 14px 10px;
+}
+
+[data-theme="dark"] .curve-box {
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .curve-head {
@@ -384,9 +401,10 @@ html, body {
 /* 2. Unified Editorial 3-Column Metric Bar */
 .metrics-trio {
   background: var(--surface);
+  border: 0.5px solid var(--card-border);
   border-radius: 20px;
   box-shadow: var(--shadow);
-  padding: 15px 6px;
+  padding: 16px 6px;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   align-items: center;
@@ -406,23 +424,25 @@ html, body {
   content: '';
   position: absolute;
   left: 0;
-  top: 5px;
-  bottom: 5px;
+  top: 6px;
+  bottom: 6px;
   width: 0.5px;
   background: var(--hairline);
 }
 
 .metric-value {
-  font-size: 21px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.1;
+  font-family: var(--font-serif);
+  font-size: 23px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.08;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
 
 .metric-unit {
-  font-size: 11.5px;
+  font-family: var(--font);
+  font-size: 11px;
   font-weight: 500;
   color: var(--ink-tertiary);
   margin-left: 2px;
@@ -454,9 +474,10 @@ html, body {
   color: var(--ink-tertiary);
 }
 
-/* 4. Surface Card & Topic Rows with Model Pills */
+/* 4. Surface Card & Topic Rows */
 .surface-card {
   background: var(--surface);
+  border: 0.5px solid var(--card-border);
   border-radius: 20px;
   box-shadow: var(--shadow);
   overflow: hidden;
@@ -541,12 +562,16 @@ html, body {
 }
 
 .topic-row.editorial {
-  padding: 16px 18px;
+  padding: 18px 20px;
 }
 
 .topic-row.editorial + .topic-row.editorial::before {
-  left: 18px;
-  right: 18px;
+  left: 20px;
+  right: 20px;
+}
+
+.topic-row.editorial .topic-desc {
+  line-height: 1.68;
 }
 
 .topic-wip-dot {
@@ -1356,16 +1381,16 @@ html, body {
 .stats-canvas {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   padding-top: 2px;
 }
 
-/* 1. Pastel Gradient Milestone Banner + Completion Ring */
+/* 1. Silk Pastel Milestone Banner + Completion Ring */
 .memoir-hero {
-  background: linear-gradient(135deg, #EEF4FF 0%, #F7EEFF 52%, #FFF2E8 100%);
-  border: 1px solid rgba(99, 102, 241, 0.12);
+  background: linear-gradient(135deg, #F2F4FF 0%, #F9F2FE 52%, #FFF5EE 100%);
+  border: 1px solid rgba(91, 103, 220, 0.11);
   border-radius: 24px;
-  padding: 18px 18px;
+  padding: 20px 20px;
   box-shadow: var(--shadow);
   display: flex;
   align-items: center;
@@ -1407,10 +1432,12 @@ html, body {
 
 .memoir-headline {
   margin: 0;
-  font-size: 18px;
-  font-weight: 700;
+  font-family: var(--font-serif);
+  font-size: 19.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--ink);
-  line-height: 1.25;
+  line-height: 1.28;
   white-space: nowrap;
 }
 
@@ -1457,6 +1484,7 @@ html, body {
 /* 2. Unified Editorial 2x2 KPI Card (Keeping Clean Emojis) */
 .kpi-grid {
   background: var(--surface);
+  border: 0.5px solid var(--card-border);
   border-radius: 20px;
   box-shadow: var(--shadow);
   display: grid;
@@ -1466,10 +1494,10 @@ html, body {
 
 .kpi-box {
   position: relative;
-  padding: 15px 18px 14px;
+  padding: 17px 20px 16px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
 }
 
 .kpi-box:nth-child(even)::before {
@@ -1510,16 +1538,18 @@ html, body {
 }
 
 .kpi-val {
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.1;
+  font-family: var(--font-serif);
+  font-size: 25px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.08;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
 
 .kpi-unit {
-  font-size: 12px;
+  font-family: var(--font);
+  font-size: 11.5px;
   font-weight: 500;
   color: var(--ink-tertiary);
   margin-left: 2px;
@@ -1527,20 +1557,22 @@ html, body {
 
 /* 3. Daily Smooth Line Chart (折线图) */
 .chart-card {
-  padding: 16px 16px 14px;
+  padding: 18px 18px 16px;
 }
 
 .chart-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 
 .chart-title {
   margin: 0;
-  font-size: 14.5px;
-  font-weight: 700;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--ink);
 }
 
@@ -1614,9 +1646,10 @@ html, body {
 }
 
 .donut-num {
-  font-size: 22px;
-  font-weight: 800;
-  line-height: 1.1;
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.08;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
