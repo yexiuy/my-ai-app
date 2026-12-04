@@ -308,6 +308,45 @@ function renderUnconfigured() {
 /* ===========================
    VIEW 1: TODAY OVERVIEW
    =========================== */
+function renderModelMark(modelName) {
+  const lower = String(modelName || '').toLowerCase();
+  if (lower.includes('gemini')) {
+    return `
+      <span class="model-mark gemini" title="Gemini 对话">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 2C12.8 7.5 16.5 11.2 22 12C16.5 12.8 12.8 16.5 12 22C11.2 16.5 7.5 12.8 2 12C7.5 11.2 11.2 7.5 12 2Z"/>
+        </svg>
+        <span>Gemini</span>
+      </span>
+    `;
+  }
+  if (lower.includes('claude')) {
+    return `
+      <span class="model-mark claude" title="Claude 对话">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true">
+          <line x1="12" y1="3" x2="12" y2="21"/>
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/>
+          <line x1="18.4" y1="5.6" x2="5.6" y2="18.4"/>
+        </svg>
+        <span>Claude</span>
+      </span>
+    `;
+  }
+  if (lower.includes('codex') || lower.includes('gpt')) {
+    return `
+      <span class="model-mark codex" title="GPT 对话">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="12 2 20.5 7 20.5 17 12 22 3.5 17 3.5 7 12 2"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+        <span>GPT</span>
+      </span>
+    `;
+  }
+  return `<span class="model-mark other">${escapeHtml(modelName)}</span>`;
+}
+
 function renderModelPill(modelName) {
   const lower = String(modelName || '').toLowerCase();
   if (lower.includes('gemini')) {
@@ -385,21 +424,21 @@ function renderActivityCurveSvg(hourly = [], peakHour = null) {
       <svg class="curve-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.24"/>
-            <stop offset="100%" stop-color="#3B82F6" stop-opacity="0.01"/>
+            <stop offset="0%" stop-color="#6A76E8" stop-opacity="0.22"/>
+            <stop offset="100%" stop-color="#9A7EF2" stop-opacity="0.01"/>
           </linearGradient>
           <linearGradient id="${lineId}" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="#60A5FA"/>
-            <stop offset="55%" stop-color="#3B82F6"/>
-            <stop offset="100%" stop-color="#6366F1"/>
+            <stop offset="0%" stop-color="#6892F8"/>
+            <stop offset="52%" stop-color="#626BE4"/>
+            <stop offset="100%" stop-color="#9D7EF2"/>
           </linearGradient>
         </defs>
         <path d="${areaD}" fill="url(#${gradId})"/>
         <path d="${d}" fill="none" stroke="url(#${lineId})" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
         ${
           peakPt.v > 0
-            ? `<circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="4.8" fill="#3B82F6" opacity="0.20"/>
-               <circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="2.6" fill="#3B82F6"/>`
+            ? `<circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="5.2" fill="#7D72EA" opacity="0.22"/>
+               <circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="2.7" fill="#626BE4"/>`
             : ''
         }
       </svg>
@@ -568,7 +607,6 @@ async function renderTodayView() {
 
     const topicsHtml = events
       .map((ev) => {
-        const tone = CAT_TONE[ev.category] || 'blue';
         const isWip = ev.status && ev.status !== '已完成';
         const evTok = ev.tokens && typeof ev.tokens === 'object' ? ev.tokens : null;
         const evTokTotal = Number(evTok?.total || 0);
@@ -579,51 +617,45 @@ async function renderTodayView() {
         const bullets = (ev.outcomes || []).map((o) => `<li>${escapeHtml(o)}</li>`).join('');
         const pitfall = (ev.pitfalls || [])[0];
         const models = Array.isArray(ev.models) && ev.models.length ? ev.models : ['Gemini'];
-        const modelPillsHtml = models.map(renderModelPill).join('');
-        const tokenPillHtml =
-          evTokTotal > 0
-            ? `<span class="token-pill" title="该事项消耗算力">⚡ ${escapeHtml(formatTokenStr(evTokTotal))}</span>`
-            : '';
-        const catPillHtml = ev.category
-          ? `<span class="cat-mini-pill">${escapeHtml(ev.category)}</span>`
-          : '';
+        const modelMarksHtml = models.map(renderModelMark).join('');
+        const catText = ev.category ? escapeHtml(ev.category) : '';
+        const tokText = evTokTotal > 0 ? escapeHtml(formatTokenStr(evTokTotal)) : '';
         const tokenDetailHtml =
           evTokTotal > 0
             ? `<div class="topic-token-detail">
-                <span>⚡ Token 消耗：<strong>${escapeHtml(formatTokenStr(evTokTotal))}</strong></span>
+                <span>Token 消耗：<strong>${escapeHtml(formatTokenStr(evTokTotal))}</strong></span>
                 ${evTok.input ? `<span>输入 ${escapeHtml(formatTokenStr(evTok.input))}</span>` : ''}
                 ${evTok.output ? `<span>· 输出 ${escapeHtml(formatTokenStr(evTok.output))}</span>` : ''}
               </div>`
             : '';
 
         return `
-          <div class="topic-row" ${hasExtra ? 'data-expandable="1"' : ''}>
-            <div class="topic-main">
-              <div class="topic-badge ${tone}" aria-hidden="true">${escapeHtml(ev.emoji || '•')}</div>
-              <div class="topic-body">
-                <div class="topic-title-line">
-                  <h3 class="topic-title">${escapeHtml(ev.title)}</h3>
-                  <div class="topic-right-meta">
-                    ${modelPillsHtml}
-                    <span class="topic-status ${isWip ? 'wip' : 'done'}" aria-hidden="true">${isWip ? '•' : '✓'}</span>
-                  </div>
+          <div class="topic-row editorial" ${hasExtra ? 'data-expandable="1"' : ''}>
+            <div class="topic-body">
+              <div class="topic-title-line">
+                <h3 class="topic-title">${escapeHtml(ev.title)}${isWip ? '<span class="topic-wip-dot" title="进行中"></span>' : ''}</h3>
+                <div class="topic-right-meta">
+                  ${modelMarksHtml}
                 </div>
-                <p class="topic-desc">${escapeHtml(ev.summary || '')}</p>
-                ${
-                  tokenPillHtml || catPillHtml
-                    ? `<div class="topic-foot-meta">${tokenPillHtml}${catPillHtml}</div>`
-                    : ''
-                }
-                ${
-                  hasExtra
-                    ? `<div class="topic-extra">
-                        ${bullets ? `<ul class="topic-bullets">${bullets}</ul>` : ''}
-                        ${pitfall ? `<p class="topic-pitfall">踩坑：${escapeHtml(pitfall)}</p>` : ''}
-                        ${tokenDetailHtml}
-                      </div>`
-                    : ''
-                }
               </div>
+              <p class="topic-desc">${escapeHtml(ev.summary || '')}</p>
+              ${
+                catText || tokText
+                  ? `<div class="topic-editorial-foot">
+                      <span class="topic-ed-cat">${catText}</span>
+                      <span class="topic-ed-tok">${tokText}</span>
+                    </div>`
+                  : ''
+              }
+              ${
+                hasExtra
+                  ? `<div class="topic-extra">
+                      ${bullets ? `<ul class="topic-bullets">${bullets}</ul>` : ''}
+                      ${pitfall ? `<p class="topic-pitfall">踩坑：${escapeHtml(pitfall)}</p>` : ''}
+                      ${tokenDetailHtml}
+                    </div>`
+                  : ''
+              }
             </div>
           </div>
         `;
@@ -1605,7 +1637,7 @@ function applyTheme(theme) {
   $('theme-icon-sun').classList.toggle('hidden', isDark);
   $('theme-icon-moon').classList.toggle('hidden', !isDark);
   $('toggle-dark-mode').checked = isDark;
-  $('theme-color-meta').setAttribute('content', isDark ? '#0D0F13' : '#F5F6FA');
+  $('theme-color-meta').setAttribute('content', isDark ? '#0D0F16' : '#F5F7FB');
 }
 
 function initEvents() {
