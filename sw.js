@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-ai-diary-rize-v16';
+const CACHE_NAME = 'my-ai-diary-rize-v17';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -34,6 +34,26 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
+  // Network-first for HTML/JS/CSS so mobile PWA always gets latest UI immediately
+  const isCode =
+    event.request.mode === 'navigate' ||
+    /\.(html|js|css|json)$/i.test(url.pathname) ||
+    url.pathname.endsWith('/');
+  if (isCode) {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-cache' })
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+  // Cache-first for static images/icons
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const networkFetch = fetch(event.request)
