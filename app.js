@@ -386,6 +386,65 @@ function renderModelPill(modelName) {
   return `<span class="model-pill other">${escapeHtml(modelName)}</span>`;
 }
 
+function isDarkTheme() {
+  return document.documentElement.getAttribute('data-theme') === 'dark';
+}
+
+function getThemeCharts() {
+  if (isDarkTheme()) {
+    // Dark Mode: #5BE4AC Mint x #FFCC43 Butter x #61BFF3 Sky x Pitch Obsidian
+    return {
+      waveStroke: '#14181F',
+      waveFill: '#14181F',
+      waveFillOpacity: '0.18',
+      wavePeakFill: '#FFCC43',
+      wavePeakStroke: '#14181F',
+      ringStart: '#14181F',
+      ringEnd: '#14181F',
+      ringTrack: 'rgba(20,24,31,0.18)',
+      lineStops: ['#5BE4AC', '#61BFF3', '#FFCC43'],
+      areaTop: '#5BE4AC',
+      areaBot: '#61BFF3',
+      dotStroke: '#61BFF3',
+      dotActFill: '#FFCC43',
+      dotActStroke: '#0A0C0F',
+      dotActHalo: '#FFCC43',
+      donut: ['#5BE4AC', '#61BFF3', '#FFCC43', '#A4B1C4', '#2EC98C', '#38A2E0'],
+      skillBranches: {
+        agent: '#61BFF3',
+        commerce: '#FFCC43',
+        data: '#5BE4AC',
+        builder: '#A8B6C8',
+      },
+    };
+  }
+  // Light Mode: SmartTasker #316AFD Royal Blue x #ACE828 Lime x #4075FF Cobalt x #84A6FD Periwinkle x #E3EDCB Sage
+  return {
+    waveStroke: '#FFFFFF',
+    waveFill: '#FFFFFF',
+    waveFillOpacity: '0.24',
+    wavePeakFill: '#ACE828',
+    wavePeakStroke: '#0E1329',
+    ringStart: '#ACE828',
+    ringEnd: '#E3EDCB',
+    ringTrack: 'rgba(255,255,255,0.22)',
+    lineStops: ['#316AFD', '#84A6FD', '#8FD119'],
+    areaTop: '#316AFD',
+    areaBot: '#84A6FD',
+    dotStroke: '#316AFD',
+    dotActFill: '#ACE828',
+    dotActStroke: '#0E1329',
+    dotActHalo: '#ACE828',
+    donut: ['#316AFD', '#ACE828', '#84A6FD', '#0E1329', '#4075FF', '#C4DA8C'],
+    skillBranches: {
+      agent: '#316AFD',
+      commerce: '#7BB411',
+      data: '#5D86FA',
+      builder: '#18213D',
+    },
+  };
+}
+
 function renderActivityCurveSvg(hourly = [], peakHour = null) {
   const arr = Array.isArray(hourly) && hourly.length === 24 ? hourly : new Array(24).fill(0);
   const maxVal = Math.max(1, ...arr);
@@ -414,6 +473,7 @@ function renderActivityCurveSvg(hourly = [], peakHour = null) {
   const peakPt = pts.reduce((best, p) => (p.v > best.v ? p : best), pts[0]);
   const gradId = `curveGrad_${Math.random().toString(36).slice(2, 7)}`;
   const lineId = `curveLine_${Math.random().toString(36).slice(2, 7)}`;
+  const tc = getThemeCharts();
 
   return `
     <div class="curve-box">
@@ -424,20 +484,20 @@ function renderActivityCurveSvg(hourly = [], peakHour = null) {
       <svg class="curve-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#14181F" stop-opacity="0.18"/>
-            <stop offset="100%" stop-color="#14181F" stop-opacity="0.01"/>
+            <stop offset="0%" stop-color="${tc.waveFill}" stop-opacity="${tc.waveFillOpacity}"/>
+            <stop offset="100%" stop-color="${tc.waveFill}" stop-opacity="0.01"/>
           </linearGradient>
           <linearGradient id="${lineId}" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="#14181F"/>
-            <stop offset="100%" stop-color="#14181F"/>
+            <stop offset="0%" stop-color="${tc.waveStroke}"/>
+            <stop offset="100%" stop-color="${tc.waveStroke}"/>
           </linearGradient>
         </defs>
         <path d="${areaD}" fill="url(#${gradId})"/>
-        <path d="${d}" fill="none" stroke="url(#${lineId})" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="${d}" fill="none" stroke="url(#${lineId})" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
         ${
           peakPt.v > 0
-            ? `<circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="6" fill="#FFCC43" opacity="0.55"/>
-               <circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="3.1" fill="#FFCC43" stroke="#14181F" stroke-width="1.6"/>`
+            ? `<circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="6" fill="${tc.wavePeakFill}" opacity="0.45"/>
+               <circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="3.2" fill="${tc.wavePeakFill}" stroke="${tc.wavePeakStroke}" stroke-width="1.5"/>`
             : ''
         }
       </svg>
@@ -1193,7 +1253,7 @@ const HBAR_GRADIENTS = [
   'linear-gradient(90deg, #7CECC0, #38C991)',
 ];
 
-function renderDonutSvg(categories, total) {
+function renderDonutSvg(categories, total, colors = getThemeCharts().donut) {
   const r = 42;
   const cx = 58;
   const cy = 58;
@@ -1204,7 +1264,7 @@ function renderDonutSvg(categories, total) {
     const frac = total > 0 ? c.count / total : 0;
     const len = Math.max(0, frac * C - 3);
     const dash = `${len.toFixed(2)} ${(C - len).toFixed(2)}`;
-    const color = DONUT_COLORS[i % DONUT_COLORS.length];
+    const color = colors[i % colors.length];
     const el = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${dash}" stroke-dashoffset="${(-offset).toFixed(2)}"/>`;
     offset += frac * C;
     return el;
@@ -1232,6 +1292,7 @@ function renderStats() {
   const completed = s.completedEvents ?? s.totalEvents;
   const pct = s.totalEvents ? Math.round((completed / s.totalEvents) * 100) : 100;
   const latestMonth = (days[0]?.date || '2026-12-01').slice(5, 7);
+  const tc = getThemeCharts();
 
   // Completion Ring SVG
   const rr = 26;
@@ -1287,8 +1348,8 @@ function renderStats() {
         const isAct = p.date === activeDate;
         return `
           <g class="line-dot-hit" data-line-date="${escapeHtml(p.date)}">
-            ${isAct ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="9" fill="#FFCC43" opacity="0.34"/>` : ''}
-            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isAct ? '5' : '3.6'}" fill="${isAct ? '#FFCC43' : 'var(--surface)'}" stroke="${isAct ? '#181D25' : '#2396DB'}" stroke-width="${isAct ? '2.4' : '2.1'}"/>
+            ${isAct ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="9" fill="${tc.dotActHalo}" opacity="0.34"/>` : ''}
+            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isAct ? '5' : '3.6'}" fill="${isAct ? tc.dotActFill : 'var(--surface)'}" stroke="${isAct ? tc.dotActStroke : tc.dotStroke}" stroke-width="${isAct ? '2.4' : '2.1'}"/>
             <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="12" fill="transparent"/>
           </g>
         `;
@@ -1306,13 +1367,13 @@ function renderStats() {
       <svg class="line-chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
         <defs>
           <linearGradient id="dailyLineGrad" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="#35D494"/>
-            <stop offset="52%" stop-color="#61BFF3"/>
-            <stop offset="100%" stop-color="#F5B81D"/>
+            <stop offset="0%" stop-color="${tc.lineStops[0]}"/>
+            <stop offset="52%" stop-color="${tc.lineStops[1]}"/>
+            <stop offset="100%" stop-color="${tc.lineStops[2]}"/>
           </linearGradient>
           <linearGradient id="dailyAreaGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#5BE4AC" stop-opacity="0.24"/>
-            <stop offset="100%" stop-color="#61BFF3" stop-opacity="0.01"/>
+            <stop offset="0%" stop-color="${tc.areaTop}" stop-opacity="0.24"/>
+            <stop offset="100%" stop-color="${tc.areaBot}" stop-opacity="0.01"/>
           </linearGradient>
         </defs>
         ${gridLines}
@@ -1329,7 +1390,7 @@ function renderStats() {
   const totalCat = cats.reduce((acc, c) => acc + c.count, 0);
   const legendHtml = cats
     .map((c, i) => {
-      const color = DONUT_COLORS[i % DONUT_COLORS.length];
+      const color = tc.donut[i % tc.donut.length];
       const share = totalCat ? Math.round((c.count / totalCat) * 100) : 0;
       return `
         <div class="legend-row">
@@ -1365,7 +1426,7 @@ function renderStats() {
 
   // Interactive Skill Tree (replaces Highlights wall)
   const skillTree = s.skillTree || { unlockedCount: 0, totalNodes: 0, totalLevel: 0, branches: [] };
-  const branchColorOf = (b) => SKILL_BRANCH_PALETTE[b.id] || b.color || '#12A66B';
+  const branchColorOf = (b) => tc.skillBranches[b.id] || b.color || '#316AFD';
   const allSkillNodes = [];
   for (const b of skillTree.branches || []) {
     const bCol = branchColorOf(b);
@@ -1498,11 +1559,11 @@ function renderStats() {
         <svg viewBox="0 0 66 66" aria-hidden="true">
           <defs>
             <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#14181F"/>
-              <stop offset="100%" stop-color="#14181F"/>
+              <stop offset="0%" stop-color="${tc.ringStart}"/>
+              <stop offset="100%" stop-color="${tc.ringEnd}"/>
             </linearGradient>
           </defs>
-          <circle cx="33" cy="33" r="${rr}" fill="none" stroke="rgba(20,24,31,0.16)" stroke-width="6"/>
+          <circle cx="33" cy="33" r="${rr}" fill="none" stroke="${tc.ringTrack}" stroke-width="6"/>
           <circle cx="33" cy="33" r="${rr}" fill="none" stroke="url(#ringGrad)" stroke-width="6" stroke-linecap="round" stroke-dasharray="${ringDash}"/>
         </svg>
         <div class="ring-center">
@@ -1548,7 +1609,7 @@ function renderStats() {
         <span class="section-meta">${cats.length} 个维度</span>
       </div>
       <div class="donut-layout">
-        ${renderDonutSvg(cats, totalCat)}
+        ${renderDonutSvg(cats, totalCat, tc.donut)}
         <div class="donut-legend">${legendHtml}</div>
       </div>
     </section>
@@ -1641,7 +1702,11 @@ function applyTheme(theme) {
   $('theme-icon-sun').classList.toggle('hidden', isDark);
   $('theme-icon-moon').classList.toggle('hidden', !isDark);
   $('toggle-dark-mode').checked = isDark;
-  $('theme-color-meta').setAttribute('content', isDark ? '#0B0D10' : '#F2F3F6');
+  $('theme-color-meta').setAttribute('content', isDark ? '#0A0C0F' : '#F2F5FC');
+  if (state.index) {
+    renderTodayView();
+    renderStats();
+  }
 }
 
 function initEvents() {

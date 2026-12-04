@@ -1,62 +1,70 @@
 :root {
-  /* Designer Mint #5BE4AC x Butter #FFCC43 x Sky #61BFF3 x Obsidian #181D25 (60/30/10 System) */
-  --bg: #F2F3F6;
+  /* Light Mode: SmartTasker Royal Blue #316AFD x Electric Lime #ACE828 x Cobalt #4075FF x Periwinkle #84A6FD x Sage #E3EDCB */
+  --bg: #F2F5FC;
   --surface: #FFFFFF;
-  --surface-muted: #E6EBF0;
+  --surface-muted: #E6ECF8;
+  --royal: #316AFD;
+  --cobalt: #4075FF;
+  --lime: #ACE828;
+  --periwinkle: #84A6FD;
+  --sage: #E3EDCB;
   --mint: #5BE4AC;
   --butter: #FFCC43;
   --sky: #61BFF3;
-  --obsidian: #181D25;
-  --hero-grad-1: #5BE4AC;
-  --hero-grad-2: #6AE8B4;
-  --hero-grad-3: #7CEDBF;
-  --hero-ink: #14181F;
-  --hero-ink-sub: rgba(20, 24, 31, 0.72);
-  --hero-ink-muted: rgba(20, 24, 31, 0.56);
-  --hero-border: rgba(20, 24, 31, 0.08);
-  --card-border: rgba(24, 29, 37, 0.055);
-  --ink: #181D25;
-  --ink-secondary: #5C6776;
-  --ink-tertiary: #8C97A7;
-  --hairline: rgba(24, 29, 37, 0.075);
-  --accent: #0E9960;
-  --accent-soft: rgba(91, 228, 172, 0.22);
-  --accent-grad: linear-gradient(135deg, #5BE4AC 0%, #61BFF3 100%);
-  --teal: #0E9960;
-  --teal-soft: rgba(91, 228, 172, 0.22);
-  --amber: #C98B00;
-  --amber-soft: rgba(255, 204, 67, 0.24);
-  --indigo: #1B82C4;
-  --indigo-soft: rgba(97, 191, 243, 0.20);
-  --rose: #E04F5F;
-  --rose-soft: rgba(224, 79, 95, 0.12);
-  --claude-bg: rgba(255, 204, 67, 0.24);
-  --claude-ink: #B37700;
-  --gemini-bg: rgba(97, 191, 243, 0.20);
-  --gemini-ink: #1678B8;
-  --codex-bg: rgba(91, 228, 172, 0.22);
-  --codex-ink: #0C8A56;
-  --green: #0E9960;
-  --danger: #E04F5F;
-  --shadow: 0 8px 26px rgba(24, 29, 37, 0.045), 0 1px 2px rgba(24, 29, 37, 0.02);
-  --bar-bg: rgba(242, 243, 246, 0.88);
-  --nav-bg: rgba(255, 255, 255, 0.92);
+  --obsidian: #0E1329;
+  --hero-grad-1: #316AFD;
+  --hero-grad-2: #3A70FE;
+  --hero-grad-3: #4A7EFF;
+  --hero-ink: #FFFFFF;
+  --hero-ink-sub: rgba(255, 255, 255, 0.84);
+  --hero-ink-muted: rgba(255, 255, 255, 0.66);
+  --hero-border: rgba(49, 106, 253, 0.18);
+  --hero-divider: rgba(255, 255, 255, 0.20);
+  --card-border: rgba(14, 19, 41, 0.055);
+  --ink: #0E1329;
+  --ink-secondary: #535E74;
+  --ink-tertiary: #8491A8;
+  --hairline: rgba(14, 19, 41, 0.075);
+  --accent: #316AFD;
+  --accent-soft: rgba(49, 106, 253, 0.11);
+  --accent-grad: linear-gradient(135deg, #316AFD 0%, #4075FF 100%);
+  --teal: #6BA30E;
+  --teal-soft: rgba(172, 232, 40, 0.24);
+  --amber: #6BA30E;
+  --amber-soft: rgba(227, 237, 203, 0.72);
+  --indigo: #316AFD;
+  --indigo-soft: rgba(49, 106, 253, 0.11);
+  --rose: #E5485C;
+  --rose-soft: rgba(229, 72, 92, 0.12);
+  --claude-bg: rgba(132, 166, 253, 0.22);
+  --claude-ink: #3C63D6;
+  --gemini-bg: rgba(49, 106, 253, 0.12);
+  --gemini-ink: #316AFD;
+  --codex-bg: rgba(172, 232, 40, 0.26);
+  --codex-ink: #578707;
+  --green: #6BA30E;
+  --danger: #E5485C;
+  --shadow: 0 8px 26px rgba(14, 19, 41, 0.048), 0 1px 2px rgba(14, 19, 41, 0.02);
+  --bar-bg: rgba(242, 245, 252, 0.88);
+  --nav-bg: rgba(255, 255, 255, 0.94);
   --font: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 [data-theme="dark"] {
-  --bg: #0B0D10;
-  --surface: #15181F;
-  --surface-muted: #202530;
+  /* Dark Mode: Pitch Obsidian #0A0C0F x Mint #5BE4AC x Butter #FFCC43 x Sky #61BFF3 */
+  --bg: #0A0C0F;
+  --surface: #151820;
+  --surface-muted: #1F2430;
   --hero-grad-1: #5BE4AC;
   --hero-grad-2: #52DCA3;
   --hero-grad-3: #4BD49B;
-  --hero-ink: #111418;
-  --hero-ink-sub: rgba(17, 20, 24, 0.76);
-  --hero-ink-muted: rgba(17, 20, 24, 0.58);
+  --hero-ink: #0E1115;
+  --hero-ink-sub: rgba(14, 17, 21, 0.76);
+  --hero-ink-muted: rgba(14, 17, 21, 0.58);
   --hero-border: rgba(91, 228, 172, 0.24);
+  --hero-divider: rgba(14, 17, 21, 0.16);
   --card-border: rgba(255, 255, 255, 0.07);
   --ink: #F5F7FA;
   --ink-secondary: #A1ADBD;
@@ -81,9 +89,9 @@
   --codex-ink: #5BE4AC;
   --green: #5BE4AC;
   --danger: #FF6B7B;
-  --shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
-  --bar-bg: rgba(11, 13, 16, 0.88);
-  --nav-bg: rgba(21, 24, 31, 0.94);
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.44);
+  --bar-bg: rgba(10, 12, 15, 0.88);
+  --nav-bg: rgba(21, 24, 32, 0.94);
 }
 
 * {
@@ -379,16 +387,19 @@ html, body {
   gap: 4px;
   padding: 3px 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.88);
-  border: none;
+  background: rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 0.5px solid rgba(255, 255, 255, 0.28);
   font-size: 11.5px;
   font-weight: 600;
-  color: var(--hero-ink);
+  color: #FFFFFF;
 }
 
 [data-theme="dark"] .hero-mood {
-  background: rgba(255, 255, 255, 0.88);
-  color: var(--hero-ink);
+  background: rgba(255, 255, 255, 0.90);
+  border: none;
+  color: #0E1115;
 }
 
 .hero-title {
@@ -410,11 +421,11 @@ html, body {
 .hero-story {
   margin-top: 15px;
   padding-top: 15px;
-  border-top: 0.5px solid rgba(20, 24, 31, 0.14);
+  border-top: 0.5px solid var(--hero-divider);
 }
 
 [data-theme="dark"] .hero-story {
-  border-top-color: rgba(17, 20, 24, 0.16);
+  border-top-color: var(--hero-divider);
 }
 
 /* Frameless Seamless SVG Activity Curve directly on Mint Hero */
@@ -608,13 +619,101 @@ html, body {
   flex-shrink: 0;
 }
 
+/* Color-Blocked Editorial Topic Cards (SmartTasker Light / Vibrant Color-Block Dark) */
+#topics-list {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .topic-row.editorial {
   padding: 18px 20px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 0.5px solid var(--card-border);
+  box-shadow: var(--shadow);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.topic-row.editorial:active {
+  transform: scale(0.99);
+  background: var(--surface);
 }
 
 .topic-row.editorial + .topic-row.editorial::before {
-  left: 20px;
-  right: 20px;
+  display: none;
+}
+
+/* Light Mode: SmartTasker Sage #E3EDCB -> Periwinkle Tint #E6EEFF -> Pure White #FFFFFF */
+.topic-row.editorial:nth-child(3n + 1) {
+  background: #E3EDCB;
+  border-color: rgba(172, 232, 40, 0.34);
+}
+
+.topic-row.editorial:nth-child(3n + 2) {
+  background: #E7EEFF;
+  border-color: rgba(132, 166, 253, 0.34);
+}
+
+.topic-row.editorial:nth-child(3n + 3) {
+  background: #FFFFFF;
+  border-color: var(--card-border);
+}
+
+.topic-row.editorial:nth-child(3n + 1) .topic-ed-cat,
+.topic-row.editorial:nth-child(3n + 1) .topic-ed-tok {
+  color: rgba(14, 19, 41, 0.56);
+}
+
+.topic-row.editorial:nth-child(3n + 2) .topic-ed-cat,
+.topic-row.editorial:nth-child(3n + 2) .topic-ed-tok {
+  color: rgba(14, 19, 41, 0.56);
+}
+
+/* Dark Mode: Exact #FFCC43 Butter -> #61BFF3 Sky -> #5BE4AC Mint Color-Block Cards */
+[data-theme="dark"] .topic-row.editorial:nth-child(3n + 1) {
+  background: #FFCC43;
+  border-color: transparent;
+  box-shadow: 0 8px 22px rgba(255, 204, 67, 0.12);
+}
+
+[data-theme="dark"] .topic-row.editorial:nth-child(3n + 2) {
+  background: #61BFF3;
+  border-color: transparent;
+  box-shadow: 0 8px 22px rgba(97, 191, 243, 0.12);
+}
+
+[data-theme="dark"] .topic-row.editorial:nth-child(3n + 3) {
+  background: #5BE4AC;
+  border-color: transparent;
+  box-shadow: 0 8px 22px rgba(91, 228, 172, 0.12);
+}
+
+[data-theme="dark"] .topic-row.editorial .topic-title,
+[data-theme="dark"] .topic-row.editorial .model-mark,
+[data-theme="dark"] .topic-row.editorial .topic-token-detail strong {
+  color: #0E1115;
+}
+
+[data-theme="dark"] .topic-row.editorial .topic-desc,
+[data-theme="dark"] .topic-row.editorial .topic-bullets,
+[data-theme="dark"] .topic-row.editorial .topic-pitfall {
+  color: rgba(14, 17, 21, 0.78);
+}
+
+[data-theme="dark"] .topic-row.editorial .topic-ed-cat,
+[data-theme="dark"] .topic-row.editorial .topic-ed-tok,
+[data-theme="dark"] .topic-row.editorial .topic-token-detail {
+  color: rgba(14, 17, 21, 0.60);
+}
+
+[data-theme="dark"] .topic-row.editorial .topic-extra {
+  border-top-color: rgba(14, 17, 21, 0.14);
 }
 
 .topic-row.editorial .topic-desc {
@@ -1432,13 +1531,13 @@ html, body {
   padding-top: 2px;
 }
 
-/* 1. Mint Emerald Milestone Banner + Completion Ring */
+/* 1. SmartTasker Royal Blue (Light) / Mint Emerald (Dark) Milestone Banner */
 .memoir-hero {
-  background: linear-gradient(135deg, #5BE4AC 0%, #6CE8B6 60%, #7CECC0 100%);
+  background: linear-gradient(135deg, #316AFD 0%, #4075FF 62%, #5D88FF 100%);
   border: none;
   border-radius: 24px;
   padding: 20px 20px;
-  box-shadow: 0 10px 24px rgba(24, 29, 37, 0.06);
+  box-shadow: 0 12px 28px rgba(49, 106, 253, 0.22);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1447,6 +1546,7 @@ html, body {
 
 [data-theme="dark"] .memoir-hero {
   background: linear-gradient(135deg, #5BE4AC 0%, #52DCA3 60%, #4BD49B 100%);
+  box-shadow: 0 10px 26px rgba(91, 228, 172, 0.16);
   border: none;
 }
 
@@ -1751,18 +1851,30 @@ html, body {
 }
 
 .model-seg-gemini {
-  background: linear-gradient(90deg, #61BFF3, #309CE0);
+  background: linear-gradient(90deg, #316AFD, #4075FF);
   border-radius: 999px;
 }
 
 .model-seg-claude {
-  background: linear-gradient(90deg, #FFCC43, #F0B016);
+  background: linear-gradient(90deg, #84A6FD, #5F86FA);
   border-radius: 999px;
 }
 
 .model-seg-codex {
-  background: linear-gradient(90deg, #5BE4AC, #23C282);
+  background: linear-gradient(90deg, #ACE828, #8BC716);
   border-radius: 999px;
+}
+
+[data-theme="dark"] .model-seg-gemini {
+  background: linear-gradient(90deg, #61BFF3, #309CE0);
+}
+
+[data-theme="dark"] .model-seg-claude {
+  background: linear-gradient(90deg, #FFCC43, #F0B016);
+}
+
+[data-theme="dark"] .model-seg-codex {
+  background: linear-gradient(90deg, #5BE4AC, #23C282);
 }
 
 .hl-more-btn {
@@ -2181,9 +2293,14 @@ html, body {
   border-radius: 50%;
   background: #FFFFFF;
   padding: 2px;
-  border: 2px solid var(--mint);
-  box-shadow: 0 6px 18px rgba(24, 29, 37, 0.08);
+  border: 2px solid var(--royal);
+  box-shadow: 0 6px 18px rgba(49, 106, 253, 0.16);
   object-fit: cover;
+}
+
+[data-theme="dark"] .imsg-avatar {
+  border-color: var(--mint);
+  box-shadow: 0 6px 18px rgba(91, 228, 172, 0.18);
 }
 
 .imsg-meta {
@@ -2233,15 +2350,15 @@ html, body {
 }
 
 .imsg-row.user .imsg-bubble {
-  background: var(--obsidian);
+  background: linear-gradient(135deg, #316AFD 0%, #4075FF 100%);
   color: #FFFFFF;
   border-radius: 20px 20px 6px 20px;
-  box-shadow: 0 6px 18px rgba(24, 29, 37, 0.14);
+  box-shadow: 0 6px 18px rgba(49, 106, 253, 0.24);
 }
 
 [data-theme="dark"] .imsg-row.user .imsg-bubble {
-  background: var(--mint);
-  color: #111418;
+  background: #5BE4AC;
+  color: #0E1115;
   box-shadow: 0 6px 18px rgba(91, 228, 172, 0.18);
 }
 
@@ -2334,8 +2451,13 @@ html, body {
 }
 
 .imsg-composer:focus-within {
+  border-color: var(--royal);
+  box-shadow: 0 4px 20px rgba(49, 106, 253, 0.16);
+}
+
+[data-theme="dark"] .imsg-composer:focus-within {
   border-color: var(--mint);
-  box-shadow: 0 4px 20px rgba(91, 228, 172, 0.22);
+  box-shadow: 0 4px 20px rgba(91, 228, 172, 0.20);
 }
 
 .imsg-composer textarea {
@@ -2358,14 +2480,20 @@ html, body {
   height: 30px;
   border-radius: 50%;
   border: none;
-  background: var(--mint);
-  color: #14181F;
-  box-shadow: 0 4px 12px rgba(91, 228, 172, 0.34);
+  background: var(--lime);
+  color: #0E1329;
+  box-shadow: 0 4px 12px rgba(172, 232, 40, 0.38);
   display: grid;
   place-items: center;
   flex-shrink: 0;
   cursor: pointer;
   margin-bottom: 1px;
+}
+
+[data-theme="dark"] .imsg-send-btn {
+  background: var(--butter);
+  color: #0E1115;
+  box-shadow: 0 4px 12px rgba(255, 204, 67, 0.30);
 }
 
 .imsg-send-btn.stop {
