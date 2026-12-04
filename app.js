@@ -418,21 +418,27 @@ function renderActivityCurveSvg(hourly = [], peakHour = null) {
 
 function renderDateStripHtml() {
   const days = state.index?.days || [];
-  const slice = days.slice(0, 7).reverse();
-  if (state.currentDate && !slice.some((d) => d.date === state.currentDate)) {
-    const cur = days.find((d) => d.date === state.currentDate);
-    if (cur) slice.unshift(cur);
+  if (!days.length) return '';
+
+  // Chronological (oldest -> newest) sliding 7-day window centered on currently viewed date
+  const chrono = [...days].reverse();
+  const curIdx = chrono.findIndex((d) => d.date === state.currentDate);
+  const anchor = curIdx >= 0 ? curIdx : chrono.length - 1;
+  let start = Math.max(0, anchor - 3);
+  if (start + 7 > chrono.length) {
+    start = Math.max(0, chrono.length - 7);
   }
+  const slice = chrono.slice(start, start + 7);
 
   return `
-    <div class="date-strip" id="date-strip" role="tablist" aria-label="快捷切换日期">
+    <div class="date-strip" id="date-strip" role="tablist" aria-label="快捷切换近7天">
       ${slice
         .map((d) => {
           const dayNum = d.date.slice(8, 10);
           const shortWeek = (d.weekday || '').replace('周', '');
           const active = d.date === state.currentDate;
           return `
-            <button class="date-pill ${active ? 'active' : ''}" data-date="${escapeHtml(d.date)}" role="tab" aria-selected="${active}">
+            <button class="date-pill ${active ? 'active' : ''}" data-date="${escapeHtml(d.date)}" title="${escapeHtml(formatShortDate(d.date))}" role="tab" aria-selected="${active}">
               <span class="dp-week">${escapeHtml(shortWeek)}</span>
               <span class="dp-num">${escapeHtml(dayNum)}</span>
               <span class="dp-dot"></span>
@@ -708,6 +714,8 @@ function bindDateStripEvents() {
 async function openDay(dateStr) {
   state.currentDate = dateStr;
   state.selectedCalDate = dateStr;
+  state.calYear = Number(dateStr.slice(0, 4));
+  state.calMonth = Number(dateStr.slice(5, 7)) - 1;
   switchView('feed');
   await renderTodayView();
 }
