@@ -452,9 +452,9 @@ function renderActivityCurveSvg(hourly = [], peakHour = null) {
   `;
 }
 
-function renderDateStripHtml() {
+function getDateStripInfo() {
   const days = state.index?.days || [];
-  if (!days.length) return '';
+  if (!days.length) return { html: '', posClass: '' };
 
   // Chronological (oldest -> newest) sliding 7-day window centered on currently viewed date
   const chrono = [...days].reverse();
@@ -465,8 +465,15 @@ function renderDateStripHtml() {
     start = Math.max(0, chrono.length - 7);
   }
   const slice = chrono.slice(start, start + 7);
+  const activeIdx = slice.findIndex((d) => d.date === state.currentDate);
+  const posClass =
+    activeIdx === 0
+      ? 'active-first'
+      : activeIdx === slice.length - 1
+        ? 'active-last'
+        : 'active-mid';
 
-  return `
+  const html = `
     <div class="date-strip" id="date-strip" role="tablist" aria-label="快捷切换近7天">
       ${slice
         .map((d) => {
@@ -484,6 +491,11 @@ function renderDateStripHtml() {
         .join('')}
     </div>
   `;
+  return { html, posClass };
+}
+
+function renderDateStripHtml() {
+  return getDateStripInfo().html;
 }
 
 function renderMyNoteBlock(dateStr, isEditing = false, replyStreamingText = null) {
@@ -662,18 +674,20 @@ async function renderTodayView() {
       })
       .join('');
 
+    const strip = getDateStripInfo();
     canvas.innerHTML = `
-      ${renderDateStripHtml()}
-
-      <section class="hero-card">
-        <div class="hero-top">
-          <span class="hero-date">${escapeHtml(formatShortDate(entry.date))} · ${escapeHtml(entry.weekday || '')}${entry.activeWindow ? ` · ${escapeHtml(entry.activeWindow.replace('-', '–'))}` : ''}</span>
-          <span class="hero-mood">${escapeHtml(entry.mood?.emoji || '✨')} ${escapeHtml(entry.mood?.label || '')}</span>
-        </div>
-        <h1 class="hero-title">${escapeHtml(entry.title)}</h1>
-        <p class="hero-summary">${escapeHtml(entry.journal || '')}</p>
-        ${renderActivityCurveSvg(entry.hourlyActivity, entry.peakHour)}
-      </section>
+      <div class="today-folder ${strip.posClass}">
+        ${strip.html}
+        <section class="hero-card">
+          <div class="hero-top">
+            <span class="hero-date">${escapeHtml(formatShortDate(entry.date))} · ${escapeHtml(entry.weekday || '')}${entry.activeWindow ? ` · ${escapeHtml(entry.activeWindow.replace('-', '–'))}` : ''}</span>
+            <span class="hero-mood">${escapeHtml(entry.mood?.emoji || '✨')} ${escapeHtml(entry.mood?.label || '')}</span>
+          </div>
+          <h1 class="hero-title">${escapeHtml(entry.title)}</h1>
+          <p class="hero-summary">${escapeHtml(entry.journal || '')}</p>
+          ${renderActivityCurveSvg(entry.hourlyActivity, entry.peakHour)}
+        </section>
+      </div>
 
       <section class="metrics-trio" aria-label="今日数据">
         <div class="metric-tile">
