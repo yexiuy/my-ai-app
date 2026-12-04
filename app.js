@@ -35,18 +35,18 @@ const CAT_TONE = {
 };
 
 const MONTH_META = {
-  '01': { en: 'JAN', cn: '一月', c1: '#FBF2E6', spine: '#E8C5A8', ribbon: '#E98A9B', ink: '#6B4E3D' },
-  '02': { en: 'FEB', cn: '二月', c1: '#FDF0F4', spine: '#F4C6D4', ribbon: '#E67A98', ink: '#6E3E4F' },
-  '03': { en: 'MAR', cn: '三月', c1: '#EDF7F0', spine: '#BDE0C6', ribbon: '#74B483', ink: '#3B5E46' },
-  '04': { en: 'APR', cn: '四月', c1: '#FFF2F6', spine: '#F6C8D6', ribbon: '#EC8BA8', ink: '#6E4250' },
-  '05': { en: 'MAY', cn: '五月', c1: '#F2F5FA', spine: '#C6D4EC', ribbon: '#F2C166', ink: '#465369' },
-  '06': { en: 'JUN', cn: '六月', c1: '#EDF6F3', spine: '#B4DACD', ribbon: '#6BB39B', ink: '#395C51' },
-  '07': { en: 'JUL', cn: '七月', c1: '#FFF6E8', spine: '#F7D29B', ribbon: '#EB786B', ink: '#6B4C2B' },
-  '08': { en: 'AUG', cn: '八月', c1: '#FDF5E2', spine: '#F2CE8A', ribbon: '#83B978', ink: '#684F2A' },
-  '09': { en: 'SEP', cn: '九月', c1: '#FDF1E4', spine: '#EFC399', ribbon: '#DE8F4D', ink: '#6B492D' },
-  '10': { en: 'OCT', cn: '十月', c1: '#FCEEE4', spine: '#F2BE98', ribbon: '#E88342', ink: '#6C4228' },
-  '11': { en: 'NOV', cn: '十一月', c1: '#FEF6E1', spine: '#F2D69B', ribbon: '#7BA8E0', ink: '#5E4936' },
-  '12': { en: 'DEC', cn: '十二月', c1: '#EDF5FF', spine: '#C1DAF8', ribbon: '#E57368', ink: '#3C526E' },
+  '01': { en: 'JAN', full: 'JANUARY', cn: '一月', bg: '#1D2432', ink: '#F4F7FC', accent: '#93C5FD', sub: 'rgba(244,247,252,0.58)', layout: 'band' },
+  '02': { en: 'FEB', full: 'FEBRUARY', cn: '二月', bg: '#7A1F33', ink: '#FBE8EE', accent: '#F4B8C8', sub: 'rgba(251,232,238,0.62)', layout: 'frame' },
+  '03': { en: 'MAR', full: 'MARCH', cn: '三月', bg: '#16555E', ink: '#EFFAF6', accent: '#B6E5B2', sub: 'rgba(239,250,246,0.6)', layout: 'swiss' },
+  '04': { en: 'APR', full: 'APRIL', cn: '四月', bg: '#C84E45', ink: '#FDF4EC', accent: '#F7D2A8', sub: 'rgba(253,244,236,0.62)', layout: 'band' },
+  '05': { en: 'MAY', full: 'MAY', cn: '五月', bg: '#3E2457', ink: '#FAF2F8', accent: '#F5B8D0', sub: 'rgba(250,242,248,0.6)', layout: 'orb' },
+  '06': { en: 'JUN', full: 'JUNE', cn: '六月', bg: '#1F56A6', ink: '#F4F8FF', accent: '#F8DF83', sub: 'rgba(244,248,255,0.62)', layout: 'swiss' },
+  '07': { en: 'JUL', full: 'JULY', cn: '七月', bg: '#1A4B3E', ink: '#F7F3E6', accent: '#F2CE74', sub: 'rgba(247,243,230,0.6)', layout: 'frame' },
+  '08': { en: 'AUG', full: 'AUGUST', cn: '八月', bg: '#F4EFE4', ink: '#1B1918', accent: '#D13B2E', sub: 'rgba(27,25,24,0.52)', layout: 'classic' },
+  '09': { en: 'SEP', full: 'SEPTEMBER', cn: '九月', bg: '#5B6A49', ink: '#FAF6EE', accent: '#F3B8C8', sub: 'rgba(250,246,238,0.64)', layout: 'orb' },
+  '10': { en: 'OCT', full: 'OCTOBER', cn: '十月', bg: '#E6B325', ink: '#171717', accent: '#171717', sub: 'rgba(23,23,23,0.58)', layout: 'swiss' },
+  '11': { en: 'NOV', full: 'NOVEMBER', cn: '十一月', bg: '#2644C4', ink: '#F7F8FC', accent: '#F4BBD4', sub: 'rgba(247,248,252,0.62)', layout: 'band' },
+  '12': { en: 'DEC', full: 'DECEMBER', cn: '十二月', bg: '#E84C22', ink: '#141414', accent: '#FFF7F2', sub: 'rgba(20,20,20,0.62)', layout: 'swiss' },
 };
 
 const state = {
@@ -796,15 +796,25 @@ function renderBookshelfGrid() {
     .map(
       (b) => `
       <article class="book-slot" data-ym="${escapeHtml(b.ym)}" role="button" tabindex="0">
-        <div class="book-cover" style="--book-c1:${b.meta.c1};--book-spine:${b.meta.spine};--book-ink:${b.meta.ink}">
+        <div class="book-cover layout-${b.meta.layout || 'swiss'}" style="--bk-bg:${b.meta.bg};--bk-ink:${b.meta.ink};--bk-accent:${b.meta.accent};--bk-sub:${b.meta.sub}">
           <span class="book-spine" aria-hidden="true"></span>
-          <div class="book-cat-wrap">
-            <img class="book-cat-img" src="./assets/cats/${b.month}.png?v=v2" alt="${b.meta.cn}小猫" loading="lazy" />
+          <div class="bk-top">
+            <span class="bk-vol">NO.${b.month}</span>
+            <span class="bk-dot" aria-hidden="true"></span>
           </div>
-          <div class="book-meta">
-            <span class="book-month-cn">${Number(b.month)}月</span>
-            <span class="book-month-en">${b.meta.en}</span>
+          <div class="bk-center">
+            <div class="bk-big-en">${b.meta.en}</div>
+            <div class="bk-rule" aria-hidden="true"></div>
+            <div class="bk-cn-title">${b.meta.cn}手记</div>
           </div>
+          <div class="bk-foot">
+            <span>${b.year}</span>
+            <span>${b.days.length}D</span>
+          </div>
+        </div>
+        <div class="book-caption">
+          <div class="book-cap-title">${b.year}年${Number(b.month)}月</div>
+          <div class="book-cap-sub">${b.days.length}天 · ${b.totalEvents}件事</div>
         </div>
       </article>
     `

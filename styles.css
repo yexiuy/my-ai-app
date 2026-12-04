@@ -830,18 +830,21 @@ html, body {
 .books-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  padding: 2px 0 8px;
+  gap: 16px 13px;
+  padding: 2px 0 10px;
 }
 
-/* Apple / MUJI Minimalist 3-Column Hardcover Monthly Books */
+/* Editorial High-Contrast Designer Hardcover Books (3-Column Reading App Style) */
 .book-slot {
   cursor: pointer;
-  transition: transform 0.18s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .book-slot:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
 }
 
 .book-slot:active {
@@ -850,29 +853,29 @@ html, body {
 
 .book-cover {
   width: 100%;
-  aspect-ratio: 3 / 4;
-  border-radius: 4px 13px 13px 4px;
+  aspect-ratio: 2 / 3;
+  border-radius: 3px 8px 8px 3px;
   position: relative;
   overflow: hidden;
-  padding: 14px 10px 11px 16px;
+  padding: 11px 10px 10px 15px;
   display: flex;
   flex-direction: column;
-  align-items: center;
   justify-content: space-between;
-  background: var(--book-c1, #F4F6FA);
-  border: 0.5px solid rgba(15, 23, 42, 0.06);
-  color: var(--book-ink, #334155);
+  background: var(--bk-bg, #E84C22);
+  color: var(--bk-ink, #141414);
   box-shadow:
-    0 6px 16px rgba(15, 23, 42, 0.055),
-    0 1px 2px rgba(15, 23, 42, 0.03);
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.14),
+    0 8px 18px rgba(15, 23, 42, 0.14),
+    0 2px 4px rgba(15, 23, 42, 0.08);
 }
 
 [data-theme="dark"] .book-cover {
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.38);
+  box-shadow:
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.12),
+    0 10px 22px rgba(0, 0, 0, 0.45);
 }
 
-/* Subtle Architectural Hardcover Spine Crease */
+/* Realistic Hardcover Binding Crease */
 .book-spine {
   position: absolute;
   top: 0;
@@ -881,59 +884,144 @@ html, body {
   width: 9px;
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--book-spine, #CBD5E1) 65%, transparent) 0%,
-    rgba(255, 255, 255, 0.35) 68%,
-    rgba(15, 23, 42, 0.06) 100%
+    rgba(0, 0, 0, 0.22) 0%,
+    rgba(255, 255, 255, 0.16) 45%,
+    rgba(0, 0, 0, 0.16) 76%,
+    transparent 100%
   );
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* Subtle Editorial Geometric Motifs per Cover Layout */
+.book-cover.layout-orb::after {
+  content: '';
+  position: absolute;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  background: var(--bk-accent);
+  opacity: 0.26;
+  right: -24px;
+  top: -18px;
   pointer-events: none;
 }
 
-/* Clean Minimalist Medallion for 3D Porcelain Cat */
-.book-cat-wrap {
-  width: 72%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #FFFFFF;
-  padding: 3px;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.065);
-  display: grid;
-  place-items: center;
-  margin-top: 4px;
+.book-cover.layout-band::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 28px;
+  background: var(--bk-accent);
+  opacity: 0.2;
+  pointer-events: none;
+}
+
+.book-cover.layout-frame::before {
+  content: '';
+  position: absolute;
+  inset: 7px 7px 7px 13px;
+  border: 1px solid var(--bk-accent);
+  opacity: 0.42;
+  border-radius: 2px 4px 4px 2px;
+  pointer-events: none;
+}
+
+.book-cover.layout-classic {
+  box-shadow:
+    inset 0 0 0 0.5px rgba(15, 23, 42, 0.1),
+    0 8px 18px rgba(15, 23, 42, 0.1),
+    0 2px 4px rgba(15, 23, 42, 0.05);
+}
+
+.bk-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   position: relative;
-  z-index: 1;
+  z-index: 2;
 }
 
-.book-cat-img {
-  width: 100%;
-  height: 100%;
+.bk-vol {
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--bk-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.bk-dot {
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  object-fit: cover;
-  display: block;
+  background: var(--bk-accent);
 }
 
-.book-meta {
+.bk-center {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 1px;
+  gap: 5px;
   position: relative;
-  z-index: 1;
+  z-index: 2;
 }
 
-.book-month-cn {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--book-ink, #334155);
-  line-height: 1.2;
-  letter-spacing: 0.02em;
+.bk-big-en {
+  font-size: 25px;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 0.92;
+  color: var(--bk-ink);
+  font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
 }
 
-.book-month-en {
-  font-size: 9px;
+.bk-rule {
+  width: 20px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--bk-accent);
+}
+
+.bk-cn-title {
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.12em;
-  color: var(--book-ink, #334155);
-  opacity: 0.48;
+  letter-spacing: 0.06em;
+  color: var(--bk-ink);
+  opacity: 0.88;
+}
+
+.bk-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--bk-sub);
+  font-variant-numeric: tabular-nums;
+  position: relative;
+  z-index: 2;
+}
+
+.book-caption {
+  padding: 0 2px;
+}
+
+.book-cap-title {
+  font-size: 12.2px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.book-cap-sub {
+  font-size: 10.5px;
+  color: var(--ink-tertiary);
+  line-height: 1.35;
+  margin-top: 1px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Opened Month Book Interior View */
