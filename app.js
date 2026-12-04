@@ -480,7 +480,7 @@ function renderMyNoteBlock(dateStr, isEditing = false, replyStreamingText = null
           reply
             ? `<div class="note-ai-reply">
                 <div class="note-ai-reply-head">
-                  <img class="note-ai-reply-cat" src="./assets/cats/${monthNum}.png" alt="小猫搭档" />
+                  <img class="note-ai-reply-cat" src="./assets/cats/${monthNum}.png?v=3d" alt="小猫搭档" />
                   <span>搭档回信</span>
                 </div>
                 <p class="note-ai-reply-text" id="note-ai-reply-text">${escapeHtml(reply)}</p>
@@ -802,7 +802,7 @@ function renderBookshelfGrid() {
           <span class="book-ribbon" aria-hidden="true"></span>
           <span class="book-top-spark">${b.meta.en} ✦</span>
           <div class="book-cat-wrap">
-            <img class="book-cat-img" src="./assets/cats/${b.month}.png" alt="${b.meta.cn}小猫" loading="lazy" />
+            <img class="book-cat-img" src="./assets/cats/${b.month}.png?v=3d" alt="${b.meta.cn}小猫" loading="lazy" />
           </div>
           <span class="book-month-foot">${b.year} · ${b.month}</span>
         </div>
@@ -833,7 +833,7 @@ function renderOpenedMonthBook(ym) {
   const tok = formatTokens(book.totalTokens);
   const bannerHtml = `
     <div class="book-open-banner">
-      <img class="book-open-cat" src="./assets/cats/${book.month}.png" alt="${book.meta.cn}小猫" />
+      <img class="book-open-cat" src="./assets/cats/${book.month}.png?v=3d" alt="${book.meta.cn}小猫" />
       <div>
         <h2 class="book-open-title">${book.year}年${Number(book.month)}月</h2>
         <div class="book-open-stats">${book.days.length} 天 · ${book.totalEvents} 项记录 · ${tok.val}${tok.unit}</div>
@@ -923,7 +923,7 @@ function renderAiHub() {
 
     const contactHeaderHtml = `
       <div class="imsg-header">
-        <img class="imsg-avatar" src="./assets/cats/${latestMonth}.png" alt="手记搭档" />
+        <img class="imsg-avatar" src="./assets/cats/${latestMonth}.png?v=3d" alt="手记搭档" />
         <div class="imsg-meta">${totalDays} 天记忆${hasHistory ? ' · <button type="button" class="imsg-clear-link" id="ai-clear-chat">清空</button>' : ''}</div>
       </div>
     `;
@@ -1453,7 +1453,7 @@ function renderStats() {
     <!-- 1. Pastel Gradient Milestone Banner + Completion Ring -->
     <section class="memoir-hero">
       <div class="memoir-hero-left">
-        <img class="memoir-cat-avatar" src="./assets/cats/${latestMonth}.png" alt="本月小猫" />
+        <img class="memoir-cat-avatar" src="./assets/cats/${latestMonth}.png?v=3d" alt="本月小猫" />
         <div>
           <div class="memoir-eyebrow">共同陪伴里程碑</div>
           <h2 class="memoir-headline">已经一起走过 ${s.totalDays} 天</h2>
