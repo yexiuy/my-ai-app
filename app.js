@@ -385,21 +385,15 @@ function renderActivityCurveSvg(hourly = [], peakHour = null) {
       <svg class="curve-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.24"/>
-            <stop offset="100%" stop-color="#3B82F6" stop-opacity="0.01"/>
-          </linearGradient>
-          <linearGradient id="${lineId}" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="#60A5FA"/>
-            <stop offset="55%" stop-color="#3B82F6"/>
-            <stop offset="100%" stop-color="#6366F1"/>
+            <stop offset="0%" stop-color="#007AFF" stop-opacity="0.16"/>
+            <stop offset="100%" stop-color="#007AFF" stop-opacity="0.0"/>
           </linearGradient>
         </defs>
         <path d="${areaD}" fill="url(#${gradId})"/>
-        <path d="${d}" fill="none" stroke="url(#${lineId})" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="${d}" fill="none" stroke="#007AFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
         ${
           peakPt.v > 0
-            ? `<circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="4.8" fill="#3B82F6" opacity="0.20"/>
-               <circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="2.6" fill="#3B82F6"/>`
+            ? `<circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="2.8" fill="#007AFF"/>`
             : ''
         }
       </svg>
@@ -473,7 +467,7 @@ function renderMyNoteBlock(dateStr, isEditing = false, replyStreamingText = null
           <span class="my-note-label">我的补记</span>
           <div class="my-note-head-actions">
             <button type="button" class="my-note-ai-btn" id="note-ai-reply-btn" ${replyStreamingText !== null ? 'disabled' : ''}>
-              ${replyStreamingText !== null ? '正在回信…' : reply ? '✦ 换一句回信' : '✦ 让搭档回一句'}
+              ${replyStreamingText !== null ? '正在回信…' : reply ? '换一句' : '让搭档回一句'}
             </button>
             <button type="button" class="my-note-edit-btn" id="note-edit">编辑</button>
           </div>
@@ -482,10 +476,7 @@ function renderMyNoteBlock(dateStr, isEditing = false, replyStreamingText = null
         ${
           reply
             ? `<div class="note-ai-reply">
-                <div class="note-ai-reply-head">
-                  <img class="note-ai-reply-cat" src="./assets/cats/${monthNum}.png?v=v2" alt="小猫搭档" />
-                  <span>搭档回信</span>
-                </div>
+                <div class="note-ai-reply-head">搭档回信</div>
                 <p class="note-ai-reply-text" id="note-ai-reply-text">${escapeHtml(reply)}</p>
               </div>`
             : ''
@@ -493,7 +484,7 @@ function renderMyNoteBlock(dateStr, isEditing = false, replyStreamingText = null
       </div>
     `;
   }
-  return `<button type="button" class="my-note-trigger" id="note-add">+ 补一句此刻的想法（可让搭档回信）…</button>`;
+  return `<button type="button" class="my-note-trigger" id="note-add">补充一句此刻的想法…</button>`;
 }
 
 function bindMyNoteEvents(dateStr) {
@@ -568,7 +559,6 @@ async function renderTodayView() {
 
     const topicsHtml = events
       .map((ev) => {
-        const tone = CAT_TONE[ev.category] || 'blue';
         const isWip = ev.status && ev.status !== '已完成';
         const evTok = ev.tokens && typeof ev.tokens === 'object' ? ev.tokens : null;
         const evTokTotal = Number(evTok?.total || 0);
@@ -579,51 +569,41 @@ async function renderTodayView() {
         const bullets = (ev.outcomes || []).map((o) => `<li>${escapeHtml(o)}</li>`).join('');
         const pitfall = (ev.pitfalls || [])[0];
         const models = Array.isArray(ev.models) && ev.models.length ? ev.models : ['Gemini'];
-        const modelPillsHtml = models.map(renderModelPill).join('');
-        const tokenPillHtml =
-          evTokTotal > 0
-            ? `<span class="token-pill" title="该事项消耗算力">⚡ ${escapeHtml(formatTokenStr(evTokTotal))}</span>`
-            : '';
-        const catPillHtml = ev.category
-          ? `<span class="cat-mini-pill">${escapeHtml(ev.category)}</span>`
-          : '';
+        const metaItems = [
+          models.join(' / '),
+          ev.category || '',
+          isWip ? ev.status : '',
+        ].filter(Boolean);
+
         const tokenDetailHtml =
           evTokTotal > 0
             ? `<div class="topic-token-detail">
-                <span>⚡ Token 消耗：<strong>${escapeHtml(formatTokenStr(evTokTotal))}</strong></span>
+                <span>总计 ${escapeHtml(formatTokenStr(evTokTotal))}</span>
                 ${evTok.input ? `<span>输入 ${escapeHtml(formatTokenStr(evTok.input))}</span>` : ''}
-                ${evTok.output ? `<span>· 输出 ${escapeHtml(formatTokenStr(evTok.output))}</span>` : ''}
+                ${evTok.output ? `<span>输出 ${escapeHtml(formatTokenStr(evTok.output))}</span>` : ''}
               </div>`
             : '';
 
         return `
           <div class="topic-row" ${hasExtra ? 'data-expandable="1"' : ''}>
-            <div class="topic-main">
-              <div class="topic-badge ${tone}" aria-hidden="true">${escapeHtml(ev.emoji || '•')}</div>
-              <div class="topic-body">
-                <div class="topic-title-line">
-                  <h3 class="topic-title">${escapeHtml(ev.title)}</h3>
-                  <div class="topic-right-meta">
-                    ${modelPillsHtml}
-                    <span class="topic-status ${isWip ? 'wip' : 'done'}" aria-hidden="true">${isWip ? '•' : '✓'}</span>
-                  </div>
-                </div>
-                <p class="topic-desc">${escapeHtml(ev.summary || '')}</p>
-                ${
-                  tokenPillHtml || catPillHtml
-                    ? `<div class="topic-foot-meta">${tokenPillHtml}${catPillHtml}</div>`
-                    : ''
-                }
-                ${
-                  hasExtra
-                    ? `<div class="topic-extra">
-                        ${bullets ? `<ul class="topic-bullets">${bullets}</ul>` : ''}
-                        ${pitfall ? `<p class="topic-pitfall">踩坑：${escapeHtml(pitfall)}</p>` : ''}
-                        ${tokenDetailHtml}
-                      </div>`
-                    : ''
-                }
+            <div class="topic-body">
+              <div class="topic-title-line">
+                <h3 class="topic-title">${escapeHtml(ev.title)}</h3>
+                ${evTokTotal > 0 ? `<span class="topic-tok-val">${escapeHtml(formatTokenStr(evTokTotal))}</span>` : ''}
               </div>
+              <p class="topic-desc">${escapeHtml(ev.summary || '')}</p>
+              <div class="topic-foot-meta">
+                ${metaItems.map((item) => `<span class="topic-meta-txt">${escapeHtml(item)}</span>`).join('')}
+              </div>
+              ${
+                hasExtra
+                  ? `<div class="topic-extra">
+                      ${bullets ? `<ul class="topic-bullets">${bullets}</ul>` : ''}
+                      ${pitfall ? `<p class="topic-pitfall">踩坑：${escapeHtml(pitfall)}</p>` : ''}
+                      ${tokenDetailHtml}
+                    </div>`
+                  : ''
+              }
             </div>
           </div>
         `;
@@ -635,8 +615,8 @@ async function renderTodayView() {
 
       <section class="hero-card">
         <div class="hero-top">
-          <span class="hero-date">${escapeHtml(formatShortDate(entry.date))} · ${escapeHtml(entry.weekday || '')}${entry.activeWindow ? ` · ${escapeHtml(entry.activeWindow.replace('-', '–'))}` : ''}</span>
-          <span class="hero-mood">${escapeHtml(entry.mood?.emoji || '✨')} ${escapeHtml(entry.mood?.label || '')}</span>
+          <span class="hero-date">${escapeHtml(formatShortDate(entry.date))} ${escapeHtml(entry.weekday || '')}</span>
+          <span class="hero-mood">${escapeHtml(entry.mood?.label || '')}</span>
         </div>
         <h1 class="hero-title">${escapeHtml(entry.title)}</h1>
         <p class="hero-summary">${escapeHtml(entry.journal || '')}</p>
@@ -645,23 +625,14 @@ async function renderTodayView() {
 
       <section class="metrics-trio" aria-label="今日数据">
         <div class="metric-tile">
-          <div class="metric-icon-ring amber" aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          </div>
           <div class="metric-value">${st.userMessages || 0}<span class="metric-unit">次</span></div>
           <div class="metric-label">今日对话</div>
         </div>
         <div class="metric-tile">
-          <div class="metric-icon-ring indigo" aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-          </div>
           <div class="metric-value">${tok.val}<span class="metric-unit">${tok.unit}</span></div>
           <div class="metric-label">消耗算力</div>
         </div>
         <div class="metric-tile">
-          <div class="metric-icon-ring teal" aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-          </div>
           <div class="metric-value">${events.length}<span class="metric-unit">件</span></div>
           <div class="metric-label">完成事项</div>
         </div>
@@ -669,17 +640,14 @@ async function renderTodayView() {
 
       <div class="section-row">
         <span class="section-label">今日事项</span>
-        <span class="section-meta">${events.length} 项 · 轻点看备注</span>
+        <span class="section-meta">${events.length} 项</span>
       </div>
       <section class="surface-card" id="topics-list">${topicsHtml}</section>
 
       ${
         entry.userQuote
           ? `<div class="quote-card">
-              <div class="quote-head">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"/></svg>
-                <span>今日原话</span>
-              </div>
+              <div class="quote-head">今日原话</div>
               <div class="quote-text">${escapeHtml(entry.userQuote)}</div>
             </div>`
           : ''
@@ -819,7 +787,7 @@ function renderBookshelfGrid() {
         </div>
         <div class="book-caption">
           <div class="book-cap-title">${b.year}年${Number(b.month)}月</div>
-          <div class="book-cap-sub">${b.days.length}天 · ${b.totalEvents}件事</div>
+          <div class="book-cap-sub">${b.days.length}天 ${b.totalEvents}项</div>
         </div>
       </article>
     `
@@ -928,7 +896,10 @@ function renderAiHub() {
   const contactHeaderHtml = `
     <div class="imsg-header">
       <img class="imsg-avatar" src="./assets/cats/${latestMonth}.png?v=v2" alt="手记搭档" />
-      <div class="imsg-meta">${totalDays} 天记忆${hasHistory ? ' · <button type="button" class="imsg-clear-link" id="ai-clear-chat">清空</button>' : ''}</div>
+      <div class="imsg-meta">
+        <span>${totalDays} 天记忆</span>
+        ${hasHistory ? '<button type="button" class="imsg-clear-link" id="ai-clear-chat">清空</button>' : ''}
+      </div>
     </div>
   `;
 
@@ -1139,48 +1110,8 @@ async function runSpecialReport() {
 }
 
 /* ===========================
-   VIEW 4: COLORFUL MEMOIR / STATS
+   VIEW 4: MINIMALIST MEMOIR / STATS (APPLE HEALTH + LINEAR)
    =========================== */
-const DONUT_COLORS = ['#6366F1', '#14B8A6', '#F59E0B', '#3B82F6', '#EC4899', '#8B5CF6'];
-const HBAR_GRADIENTS = [
-  'linear-gradient(90deg, #60A5FA, #3B82F6)',
-  'linear-gradient(90deg, #34D399, #14B8A6)',
-  'linear-gradient(90deg, #FBBF24, #F59E0B)',
-  'linear-gradient(90deg, #A78BFA, #6366F1)',
-  'linear-gradient(90deg, #FB7185, #EC4899)',
-];
-
-function renderDonutSvg(categories, total) {
-  const r = 42;
-  const cx = 58;
-  const cy = 58;
-  const C = 2 * Math.PI * r;
-  let offset = 0;
-
-  const segs = categories.map((c, i) => {
-    const frac = total > 0 ? c.count / total : 0;
-    const len = Math.max(0, frac * C - 3);
-    const dash = `${len.toFixed(2)} ${(C - len).toFixed(2)}`;
-    const color = DONUT_COLORS[i % DONUT_COLORS.length];
-    const el = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${dash}" stroke-dashoffset="${(-offset).toFixed(2)}"/>`;
-    offset += frac * C;
-    return el;
-  });
-
-  return `
-    <div class="donut-box">
-      <svg viewBox="0 0 116 116" aria-hidden="true">
-        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--surface-muted)" stroke-width="14"/>
-        ${segs.join('')}
-      </svg>
-      <div class="donut-center">
-        <div class="donut-num">${total}</div>
-        <div class="donut-lbl">项事项</div>
-      </div>
-    </div>
-  `;
-}
-
 function renderStats() {
   if (!state.index) return;
   const s = state.index.summary;
@@ -1188,14 +1119,13 @@ function renderStats() {
   const tok = formatTokens(s.totalTokens);
   const completed = s.completedEvents ?? s.totalEvents;
   const pct = s.totalEvents ? Math.round((completed / s.totalEvents) * 100) : 100;
-  const latestMonth = (days[0]?.date || '2026-12-01').slice(5, 7);
 
-  // Completion Ring SVG
-  const rr = 26;
+  // Completion Ring SVG (single accent #007AFF)
+  const rr = 24;
   const rc = 2 * Math.PI * rr;
   const ringDash = `${((pct / 100) * rc).toFixed(1)} ${rc.toFixed(1)}`;
 
-  // Smooth colorful line chart (chronological, up to latest 12 days)
+  // Single-accent smooth line chart (chronological, up to latest 12 days)
   const chronoDays = days.slice(0, 12).reverse();
   const maxMsgs = Math.max(1, ...chronoDays.map((d) => d.stats?.userMessages || 1));
   const peakDay = chronoDays.reduce(
@@ -1205,9 +1135,9 @@ function renderStats() {
 
   const renderLineChartHtml = (activeDate) => {
     const W = 320;
-    const H = 108;
+    const H = 104;
     const padX = 12;
-    const padTop = 16;
+    const padTop = 14;
     const padBottom = 10;
     const usableW = W - padX * 2;
     const usableH = H - padTop - padBottom;
@@ -1233,7 +1163,7 @@ function renderStats() {
     const gridLines = gridYs
       .map(
         (gy) =>
-          `<line x1="${padX}" y1="${gy.toFixed(1)}" x2="${W - padX}" y2="${gy.toFixed(1)}" stroke="var(--hairline)" stroke-dasharray="3 3" stroke-width="1"/>`
+          `<line x1="${padX}" y1="${gy.toFixed(1)}" x2="${W - padX}" y2="${gy.toFixed(1)}" stroke="var(--hairline)" stroke-width="1"/>`
       )
       .join('');
 
@@ -1242,8 +1172,7 @@ function renderStats() {
         const isAct = p.date === activeDate;
         return `
           <g class="line-dot-hit" data-line-date="${escapeHtml(p.date)}">
-            ${isAct ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="9" fill="#6366F1" opacity="0.16"/>` : ''}
-            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isAct ? '5' : '3.6'}" fill="var(--surface)" stroke="${isAct ? '#EC4899' : '#4F46E5'}" stroke-width="${isAct ? '2.6' : '2.1'}"/>
+            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isAct ? '4.5' : '3'}" fill="${isAct ? '#007AFF' : 'var(--surface)'}" stroke="#007AFF" stroke-width="${isAct ? '2' : '1.8'}"/>
             <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="12" fill="transparent"/>
           </g>
         `;
@@ -1260,70 +1189,78 @@ function renderStats() {
     return `
       <svg class="line-chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
         <defs>
-          <linearGradient id="dailyLineGrad" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="#3B82F6"/>
-            <stop offset="50%" stop-color="#6366F1"/>
-            <stop offset="100%" stop-color="#EC4899"/>
-          </linearGradient>
           <linearGradient id="dailyAreaGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#6366F1" stop-opacity="0.22"/>
-            <stop offset="100%" stop-color="#6366F1" stop-opacity="0.01"/>
+            <stop offset="0%" stop-color="#007AFF" stop-opacity="0.16"/>
+            <stop offset="100%" stop-color="#007AFF" stop-opacity="0.0"/>
           </linearGradient>
         </defs>
         ${gridLines}
         <path d="${areaD}" fill="url(#dailyAreaGrad)"/>
-        <path d="${lineD}" fill="none" stroke="url(#dailyLineGrad)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="${lineD}" fill="none" stroke="#007AFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
         ${dots}
       </svg>
       <div class="line-x-axis">${xAxis}</div>
     `;
   };
 
-  // Categories Donut + Legend
+  // Focus Breakdown: Clean Apple Screen Time / Linear horizontal bars (single accent opacity ramp)
   const cats = s.categories || [];
-  const totalCat = cats.reduce((acc, c) => acc + c.count, 0);
-  const legendHtml = cats
+  const totalCat = cats.reduce((acc, c) => acc + c.count, 0) || 1;
+  const maxCat = Math.max(1, ...cats.map((c) => c.count));
+  const catBarsHtml = cats
     .map((c, i) => {
-      const color = DONUT_COLORS[i % DONUT_COLORS.length];
-      const share = totalCat ? Math.round((c.count / totalCat) * 100) : 0;
+      const share = Math.round((c.count / totalCat) * 100);
+      const widthPct = Math.max(6, Math.round((c.count / maxCat) * 100));
+      const alpha = Math.max(0.24, 1 - i * 0.14).toFixed(2);
       return `
-        <div class="legend-row">
-          <div class="legend-left">
-            <span class="legend-dot" style="background:${color}"></span>
-            <span>${escapeHtml(c.category)}</span>
+        <div class="cat-bar-row">
+          <div class="cat-bar-top">
+            <span class="cat-bar-name">${escapeHtml(c.category)}</span>
+            <span class="cat-bar-val">${c.count} <span class="cat-bar-pct">${share}%</span></span>
           </div>
-          <span class="legend-val">${c.count} · ${share}%</span>
+          <div class="cat-bar-track">
+            <div class="cat-bar-fill" style="width:${widthPct}%;opacity:${alpha}"></div>
+          </div>
         </div>
       `;
     })
     .join('');
 
-  // Model Attendance (supports GPT, Gemini, Claude dynamically)
+  // Model Attendance: Single-accent opacity-stepped stacked bar + crisp plain typography legend
   const models = s.models && s.models.length ? s.models : [{ model: 'Gemini', count: s.totalEvents }];
   const totalModelUses = models.reduce((acc, m) => acc + m.count, 0) || 1;
   const gptCount = models
     .filter((m) => m.model.toLowerCase().includes('gpt') || m.model.toLowerCase().includes('codex'))
     .reduce((acc, m) => acc + m.count, 0);
-  const geminiCount = models.find((m) => m.model.toLowerCase().includes('gemini'))?.count || 0;
   const claudeCount = models.find((m) => m.model.toLowerCase().includes('claude'))?.count || 0;
+  const geminiCount = models.find((m) => m.model.toLowerCase().includes('gemini'))?.count || 0;
   const modelSegs = [
-    { key: 'gpt', name: 'GPT', count: gptCount, cls: 'model-seg-codex' },
-    { key: 'gemini', name: 'Gemini', count: geminiCount, cls: 'model-seg-gemini' },
-    { key: 'claude', name: 'Claude', count: claudeCount, cls: 'model-seg-claude' },
+    { name: 'GPT', count: gptCount, op: 1.0 },
+    { name: 'Claude', count: claudeCount, op: 0.48 },
+    { name: 'Gemini', count: geminiCount, op: 0.22 },
   ].filter((x) => x.count > 0);
+
   const modelBarHtml = modelSegs
-    .map((m) => `<div class="${m.cls}" style="width:${Math.max(4, Math.round((m.count / totalModelUses) * 100))}%"></div>`)
+    .map((m) => `<div class="model-seg-mono" style="width:${Math.max(4, Math.round((m.count / totalModelUses) * 100))}%;opacity:${m.op}"></div>`)
     .join('');
   const modelLegendHtml = modelSegs
-    .map((m) => `<span class="model-stat-item">${renderModelPill(m.name)} <strong>${m.count}</strong> 项</span>`)
+    .map(
+      (m) => `
+      <span class="model-stat-item">
+        <span class="model-swatch" style="opacity:${m.op}"></span>
+        <span>${escapeHtml(m.name)}</span>
+        <strong>${m.count}</strong>
+      </span>
+    `
+    )
     .join('');
 
-  // Interactive Skill Tree (replaces Highlights wall)
+  // Minimalist 4-Branch Skill Tree (single accent #007AFF, pure typography nodes, concentric inspector)
   const skillTree = s.skillTree || { unlockedCount: 0, totalNodes: 0, totalLevel: 0, branches: [] };
   const allSkillNodes = [];
   for (const b of skillTree.branches || []) {
     for (const n of b.nodes || []) {
-      allSkillNodes.push({ ...n, branchName: b.fullName || b.name, branchColor: b.color });
+      allSkillNodes.push({ ...n, branchName: b.fullName || b.name });
     }
   }
   let selectedSkillId =
@@ -1336,28 +1273,25 @@ function renderStats() {
     const n = allSkillNodes.find((x) => x.id === nodeId);
     if (!n) return '';
     const pctBar = n.unlocked ? Math.min(100, Math.round((n.level / (n.maxLevel || 5)) * 100)) : 0;
-    const lvLabel = !n.unlocked ? '待点亮' : n.level >= 5 ? 'MAX 满级' : `Lv.${n.level} / 5`;
+    const lvLabel = !n.unlocked ? '待点亮' : n.level >= 5 ? 'Lv.5 MAX' : `Lv.${n.level} / 5`;
     const dateChips = (n.milestoneDates || [])
       .map(
         (dt) =>
-          `<button type="button" class="sk-date-chip" data-sk-date="${escapeHtml(dt)}">📅 ${escapeHtml(formatShortDate(dt))} ›</button>`
+          `<button type="button" class="sk-date-chip" data-sk-date="${escapeHtml(dt)}">${escapeHtml(formatShortDate(dt))} ›</button>`
       )
       .join('');
     return `
-      <div class="sk-inspector" style="--sk-color:${n.branchColor}">
+      <div class="sk-inspector">
         <div class="sk-ins-top">
-          <div class="sk-ins-title-wrap">
-            <span class="sk-ins-icon">${escapeHtml(n.icon || '✦')}</span>
-            <div>
-              <div class="sk-ins-name">${escapeHtml(n.name)} <span class="sk-ins-branch">${escapeHtml(n.branchName)}</span></div>
-              <div class="sk-ins-sub">${
-                n.unlocked
-                  ? `实战 ${n.xp} 次 · 首次点亮 ${formatShortDate(n.firstDate)}`
-                  : '尚未解锁 · 写下对应主题手记后自动点亮'
-              }</div>
-            </div>
+          <div>
+            <div class="sk-ins-name">${escapeHtml(n.name)} <span class="sk-ins-branch">${escapeHtml(n.branchName)}</span></div>
+            <div class="sk-ins-sub">${
+              n.unlocked
+                ? `实战 ${n.xp} 次  首次 ${formatShortDate(n.firstDate)}`
+                : '尚未解锁  写下对应主题手记后自动点亮'
+            }</div>
           </div>
-          <span class="sk-ins-lv ${n.level >= 5 ? 'max' : n.unlocked ? '' : 'locked'}">${lvLabel}</span>
+          <span class="sk-ins-lv ${n.unlocked ? '' : 'locked'}">${lvLabel}</span>
         </div>
         <div class="sk-ins-bar"><div class="sk-ins-bar-fill" style="width:${pctBar}%"></div></div>
         <p class="sk-ins-desc">${escapeHtml(n.desc || '')}</p>
@@ -1371,14 +1305,13 @@ function renderStats() {
     if (!branches.length) return `<div style="text-align:center;padding:16px;color:var(--ink-tertiary);font-size:12.5px">同步最新索引后展示技能树</div>`;
 
     const svgCanopy = `
-      <svg class="sk-canopy-svg" viewBox="0 0 320 34" preserveAspectRatio="none" aria-hidden="true">
+      <svg class="sk-canopy-svg" viewBox="0 0 320 28" preserveAspectRatio="none" aria-hidden="true">
         ${branches
-          .map((b, i) => {
+          .map((_b, i) => {
             const tx = 40 + i * 80;
-            return `<path d="M 160 2 C 160 18, ${tx} 14, ${tx} 34" fill="none" stroke="${b.color}" stroke-width="2" stroke-opacity="0.48" stroke-linecap="round"/>`;
+            return `<path d="M 160 2 C 160 15, ${tx} 12, ${tx} 28" fill="none" stroke="var(--ink-tertiary)" stroke-width="1.2" stroke-opacity="0.32" stroke-linecap="round"/>`;
           })
           .join('')}
-        <circle cx="160" cy="3" r="3" fill="var(--indigo)"/>
       </svg>
     `;
 
@@ -1388,25 +1321,22 @@ function renderStats() {
           .map((n, idx) => {
             const isSel = n.id === activeId;
             const isMax = n.level >= 5;
-            const badgeText = !n.unlocked ? '🔒' : isMax ? 'MAX' : `Lv.${n.level}`;
+            const orbLabel = !n.unlocked ? '—' : isMax ? 'MAX' : `L${n.level}`;
             const stemHtml =
               idx > 0
-                ? `<div class="sk-stem ${n.unlocked ? 'lit' : 'dim'}" style="--sk-color:${b.color}"></div>`
+                ? `<div class="sk-stem ${n.unlocked ? 'lit' : 'dim'}"></div>`
                 : '';
             return `
               ${stemHtml}
-              <button type="button" class="sk-node ${n.unlocked ? 'unlocked' : 'locked'} ${isMax ? 'max' : ''} ${isSel ? 'selected' : ''}" data-sk-id="${escapeHtml(n.id)}" style="--sk-color:${b.color}">
-                <span class="sk-orb">
-                  <span class="sk-orb-emoji">${escapeHtml(n.icon || '✦')}</span>
-                  <span class="sk-lv-tag ${isMax ? 'max' : ''}">${badgeText}</span>
-                </span>
+              <button type="button" class="sk-node ${n.unlocked ? 'unlocked' : 'locked'} ${isMax ? 'max' : ''} ${isSel ? 'selected' : ''}" data-sk-id="${escapeHtml(n.id)}">
+                <span class="sk-orb">${orbLabel}</span>
                 <span class="sk-node-lbl">${escapeHtml(n.name)}</span>
               </button>
             `;
           })
           .join('');
         return `
-          <div class="sk-col" style="--sk-color:${b.color}">
+          <div class="sk-col">
             <div class="sk-col-head">${escapeHtml(b.name)}</div>
             <div class="sk-col-nodes">${nodesHtml}</div>
           </div>
@@ -1416,7 +1346,7 @@ function renderStats() {
 
     return `
       <div class="sk-root-wrap">
-        <span class="sk-root-pill">🌱 ${s.firstDate ? escapeHtml(s.firstDate.replace(/-/g, '.')) : '起点'} · 成长起点</span>
+        <span class="sk-root-text">${s.firstDate ? escapeHtml(s.firstDate.replace(/-/g, '.')) : ''} 成长起点</span>
       </div>
       ${svgCanopy}
       <div class="sk-grid">${colsHtml}</div>
@@ -1435,26 +1365,17 @@ function renderStats() {
 
   const canvas = $('stats-canvas');
   canvas.innerHTML = `
-    <!-- 1. Pastel Gradient Milestone Banner + Completion Ring -->
-    <section class="memoir-hero">
+    <!-- 1. Clean Typographic Milestone Hero (Single Focal Point) -->
+    <section class="surface-card memoir-hero">
       <div class="memoir-hero-left">
-        <img class="memoir-cat-avatar" src="./assets/cats/${latestMonth}.png?v=v2" alt="本月小猫" />
-        <div>
-          <div class="memoir-eyebrow">共同陪伴里程碑${s.firstDate ? ` · 始于 ${formatShortDate(s.firstDate)}` : ''}</div>
-          <h2 class="memoir-headline">已经一起走过 ${companionDays} 天</h2>
-          <div class="memoir-sub">${s.totalUserMessages} 次对话 · ${s.totalToolCalls} 次协作调用</div>
-        </div>
+        <div class="memoir-eyebrow">${s.firstDate ? `始于 ${formatShortDate(s.firstDate)}` : '共同陪伴'}</div>
+        <h2 class="memoir-headline">${companionDays}<span class="memoir-headline-unit">天</span></h2>
+        <div class="memoir-sub">已经一起走过</div>
       </div>
       <div class="ring-wrap" title="事项完成率">
-        <svg viewBox="0 0 66 66" aria-hidden="true">
-          <defs>
-            <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#6366F1"/>
-              <stop offset="100%" stop-color="#14B8A6"/>
-            </linearGradient>
-          </defs>
-          <circle cx="33" cy="33" r="${rr}" fill="none" stroke="rgba(99,102,241,0.14)" stroke-width="6"/>
-          <circle cx="33" cy="33" r="${rr}" fill="none" stroke="url(#ringGrad)" stroke-width="6" stroke-linecap="round" stroke-dasharray="${ringDash}"/>
+        <svg viewBox="0 0 60 60" aria-hidden="true">
+          <circle cx="30" cy="30" r="${rr}" fill="none" stroke="var(--surface-muted)" stroke-width="5"/>
+          <circle cx="30" cy="30" r="${rr}" fill="none" stroke="#007AFF" stroke-width="5" stroke-linecap="round" stroke-dasharray="${ringDash}"/>
         </svg>
         <div class="ring-center">
           <div class="ring-pct">${pct}%</div>
@@ -1463,78 +1384,59 @@ function renderStats() {
       </div>
     </section>
 
-    <!-- 2. Colorful 2x2 KPI Tiles -->
-    <section class="kpi-grid">
+    <!-- 2. Apple Health Clean 2x2 Hairline Summary Grid -->
+    <section class="surface-card kpi-grid">
       <div class="kpi-box">
-        <div class="kpi-icon sky">📅</div>
-        <div>
-          <div class="kpi-label">记录天数</div>
-          <div class="kpi-val">${s.totalDays}<span class="kpi-unit">天</span></div>
-        </div>
+        <div class="kpi-val">${s.totalDays}<span class="kpi-unit">天</span></div>
+        <div class="kpi-label">记录天数</div>
       </div>
       <div class="kpi-box">
-        <div class="kpi-icon teal">✅</div>
-        <div>
-          <div class="kpi-label">完成事项</div>
-          <div class="kpi-val">${s.totalEvents}<span class="kpi-unit">件</span></div>
-        </div>
+        <div class="kpi-val">${s.totalEvents}<span class="kpi-unit">件</span></div>
+        <div class="kpi-label">完成事项</div>
       </div>
       <div class="kpi-box">
-        <div class="kpi-icon amber">💬</div>
-        <div>
-          <div class="kpi-label">累计对话</div>
-          <div class="kpi-val">${s.totalUserMessages}<span class="kpi-unit">次</span></div>
-        </div>
+        <div class="kpi-val">${s.totalUserMessages}<span class="kpi-unit">次</span></div>
+        <div class="kpi-label">累计对话</div>
       </div>
       <div class="kpi-box">
-        <div class="kpi-icon indigo">⚡</div>
-        <div>
-          <div class="kpi-label">累计算力</div>
-          <div class="kpi-val">${tok.val}<span class="kpi-unit">${tok.unit}</span></div>
-        </div>
+        <div class="kpi-val">${tok.val}<span class="kpi-unit">${tok.unit}</span></div>
+        <div class="kpi-label">累计算力</div>
       </div>
     </section>
 
-    <!-- 3. Daily Smooth Colorful Line Chart (折线图) -->
+    <!-- 3. Single-Accent Smooth Line Chart -->
     <section class="surface-card chart-card">
       <div class="chart-head">
         <h3 class="chart-title">每日投入节奏</h3>
-        <span class="chart-hint-pill" id="line-selected-pill">${peakDay.date ? `${formatShortDate(peakDay.date)} · ${peakDay.stats?.userMessages || 0} 次对话` : ''}</span>
+        <span class="chart-meta-txt" id="line-selected-pill">${peakDay.date ? `${formatShortDate(peakDay.date)}  ${peakDay.stats?.userMessages || 0}次` : ''}</span>
       </div>
       <div id="line-chart-slot">${chronoDays.length ? renderLineChartHtml(peakDay.date) : ''}</div>
     </section>
 
-    <!-- 4. Multi-Color Category Donut Chart -->
+    <!-- 4. Minimalist Focus Breakdown -->
     <section class="surface-card chart-card">
       <div class="chart-head">
-        <h3 class="chart-title">专注领域分布</h3>
-        <span class="section-meta">${cats.length} 个维度</span>
+        <h3 class="chart-title">专注领域</h3>
+        <span class="section-meta">${s.totalEvents} 项</span>
       </div>
-      <div class="donut-layout">
-        ${renderDonutSvg(cats, totalCat)}
-        <div class="donut-legend">${legendHtml}</div>
-      </div>
+      <div class="cat-bars-list">${catBarsHtml}</div>
     </section>
 
     <!-- 5. Model Attendance -->
     <section class="surface-card chart-card">
       <div class="chart-head">
-        <h3 class="chart-title">AI 搭档出勤</h3>
+        <h3 class="chart-title">AI 搭档</h3>
         <span class="section-meta">按事项统计</span>
       </div>
-      <div class="model-split-bar">
-        ${modelBarHtml}
-      </div>
-      <div class="model-legend-row">
-        ${modelLegendHtml}
-      </div>
+      <div class="model-split-bar">${modelBarHtml}</div>
+      <div class="model-legend-row">${modelLegendHtml}</div>
     </section>
 
     <!-- 6. Interactive 4-Branch Skill Tree -->
     <section class="surface-card chart-card skill-tree-card">
       <div class="chart-head">
         <h3 class="chart-title">成长技能树</h3>
-        <span class="chart-hint-pill">Lv.${skillTree.totalLevel || 0} · ${skillTree.unlockedCount || 0}/${skillTree.totalNodes || 16} 已点亮</span>
+        <span class="section-meta">Lv.${skillTree.totalLevel || 0}  ${skillTree.unlockedCount || 0}/${skillTree.totalNodes || 16}</span>
       </div>
       <div id="skill-tree-stage">${renderSkillTreeColumns(selectedSkillId)}</div>
       <div id="skill-inspector-slot">${renderSkillInspector(selectedSkillId)}</div>
@@ -1556,7 +1458,7 @@ function renderStats() {
         const d = dayLookup.get(dt);
         if (d) {
           const dtTok = formatTokens(d.stats?.totalTokens || 0);
-          $('line-selected-pill').textContent = `${formatShortDate(dt)} · ${d.stats?.userMessages || 0} 次 · ${dtTok.val}${dtTok.unit}`;
+          $('line-selected-pill').textContent = `${formatShortDate(dt)}  ${d.stats?.userMessages || 0}次  ${dtTok.val}${dtTok.unit}`;
         }
         bindLineClicks();
       });

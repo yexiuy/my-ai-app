@@ -618,10 +618,10 @@ export function renderAiMarkdown(md, validDatesSet = null) {
     out = out.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
     // Inline code
     out = out.replace(/`([^`]+)`/g, '<code>$1</code>');
-    // Clickable date pills: [2026-11-24] or standalone 2026-11-24
+    // Clickable date pills: [2026-11-24] or standalone 2026-11-24 (no emoji decoration)
     out = out.replace(/\[?(\d{4}-\d{2}-\d{2})\]?/g, (match, dt) => {
       if (validDatesSet && !validDatesSet.has(dt)) return match;
-      return `<button type="button" class="ai-date-chip" data-jump-date="${dt}">📅 ${fmtShort(dt)} ›</button>`;
+      return `<button type="button" class="ai-date-chip" data-jump-date="${dt}">${fmtShort(dt)} ›</button>`;
     });
     return out;
   };
