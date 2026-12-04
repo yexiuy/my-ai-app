@@ -3432,3 +3432,30 @@ html, body {
   box-shadow: none;
   border: 0.5px solid var(--hairline);
 }
+
+/* Fix 1: Fit all 7 date pills cleanly flush with card edges (zero right clipping) */
+.date-strip {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  overflow: visible;
+  padding: 2px 0;
+}
+
+.date-pill {
+  flex: unset;
+  min-width: 0;
+  width: 100%;
+  padding: 8px 2px;
+  border-radius: 12px;
+}
+
+.date-pill.active {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+/* Fix 2: Flush 16px divider between topic rows (now that emoji squares are removed) */
+.topic-row + .topic-row::before {
+  left: 16px;
+  right: 16px;
+}
