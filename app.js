@@ -424,21 +424,20 @@ function renderActivityCurveSvg(hourly = [], peakHour = null) {
       <svg class="curve-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#6A76E8" stop-opacity="0.22"/>
-            <stop offset="100%" stop-color="#9A7EF2" stop-opacity="0.01"/>
+            <stop offset="0%" stop-color="#14181F" stop-opacity="0.18"/>
+            <stop offset="100%" stop-color="#14181F" stop-opacity="0.01"/>
           </linearGradient>
           <linearGradient id="${lineId}" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="#6892F8"/>
-            <stop offset="52%" stop-color="#626BE4"/>
-            <stop offset="100%" stop-color="#9D7EF2"/>
+            <stop offset="0%" stop-color="#14181F"/>
+            <stop offset="100%" stop-color="#14181F"/>
           </linearGradient>
         </defs>
         <path d="${areaD}" fill="url(#${gradId})"/>
-        <path d="${d}" fill="none" stroke="url(#${lineId})" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="${d}" fill="none" stroke="url(#${lineId})" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
         ${
           peakPt.v > 0
-            ? `<circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="5.2" fill="#7D72EA" opacity="0.22"/>
-               <circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="2.7" fill="#626BE4"/>`
+            ? `<circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="6" fill="#FFCC43" opacity="0.55"/>
+               <circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="3.1" fill="#FFCC43" stroke="#14181F" stroke-width="1.6"/>`
             : ''
         }
       </svg>
@@ -1179,13 +1178,19 @@ async function runSpecialReport() {
 /* ===========================
    VIEW 4: COLORFUL MEMOIR / STATS
    =========================== */
-const DONUT_COLORS = ['#6366F1', '#14B8A6', '#F59E0B', '#3B82F6', '#EC4899', '#8B5CF6'];
+const DONUT_COLORS = ['#5BE4AC', '#61BFF3', '#FFCC43', '#181D25', '#22B87D', '#2D95D6'];
+const SKILL_BRANCH_PALETTE = {
+  agent: '#2396DB',
+  commerce: '#D49400',
+  data: '#12A66B',
+  builder: '#36465C',
+};
 const HBAR_GRADIENTS = [
-  'linear-gradient(90deg, #60A5FA, #3B82F6)',
-  'linear-gradient(90deg, #34D399, #14B8A6)',
-  'linear-gradient(90deg, #FBBF24, #F59E0B)',
-  'linear-gradient(90deg, #A78BFA, #6366F1)',
-  'linear-gradient(90deg, #FB7185, #EC4899)',
+  'linear-gradient(90deg, #5BE4AC, #22C484)',
+  'linear-gradient(90deg, #61BFF3, #2E97DB)',
+  'linear-gradient(90deg, #FFCC43, #EDA812)',
+  'linear-gradient(90deg, #3B4657, #181D25)',
+  'linear-gradient(90deg, #7CECC0, #38C991)',
 ];
 
 function renderDonutSvg(categories, total) {
@@ -1282,8 +1287,8 @@ function renderStats() {
         const isAct = p.date === activeDate;
         return `
           <g class="line-dot-hit" data-line-date="${escapeHtml(p.date)}">
-            ${isAct ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="9" fill="#6366F1" opacity="0.16"/>` : ''}
-            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isAct ? '5' : '3.6'}" fill="var(--surface)" stroke="${isAct ? '#EC4899' : '#4F46E5'}" stroke-width="${isAct ? '2.6' : '2.1'}"/>
+            ${isAct ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="9" fill="#FFCC43" opacity="0.34"/>` : ''}
+            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isAct ? '5' : '3.6'}" fill="${isAct ? '#FFCC43' : 'var(--surface)'}" stroke="${isAct ? '#181D25' : '#2396DB'}" stroke-width="${isAct ? '2.4' : '2.1'}"/>
             <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="12" fill="transparent"/>
           </g>
         `;
@@ -1301,13 +1306,13 @@ function renderStats() {
       <svg class="line-chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
         <defs>
           <linearGradient id="dailyLineGrad" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="#3B82F6"/>
-            <stop offset="50%" stop-color="#6366F1"/>
-            <stop offset="100%" stop-color="#EC4899"/>
+            <stop offset="0%" stop-color="#35D494"/>
+            <stop offset="52%" stop-color="#61BFF3"/>
+            <stop offset="100%" stop-color="#F5B81D"/>
           </linearGradient>
           <linearGradient id="dailyAreaGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#6366F1" stop-opacity="0.22"/>
-            <stop offset="100%" stop-color="#6366F1" stop-opacity="0.01"/>
+            <stop offset="0%" stop-color="#5BE4AC" stop-opacity="0.24"/>
+            <stop offset="100%" stop-color="#61BFF3" stop-opacity="0.01"/>
           </linearGradient>
         </defs>
         ${gridLines}
@@ -1360,10 +1365,12 @@ function renderStats() {
 
   // Interactive Skill Tree (replaces Highlights wall)
   const skillTree = s.skillTree || { unlockedCount: 0, totalNodes: 0, totalLevel: 0, branches: [] };
+  const branchColorOf = (b) => SKILL_BRANCH_PALETTE[b.id] || b.color || '#12A66B';
   const allSkillNodes = [];
   for (const b of skillTree.branches || []) {
+    const bCol = branchColorOf(b);
     for (const n of b.nodes || []) {
-      allSkillNodes.push({ ...n, branchName: b.fullName || b.name, branchColor: b.color });
+      allSkillNodes.push({ ...n, branchName: b.fullName || b.name, branchColor: bCol });
     }
   }
   let selectedSkillId =
@@ -1415,15 +1422,17 @@ function renderStats() {
         ${branches
           .map((b, i) => {
             const tx = 40 + i * 80;
-            return `<path d="M 160 2 C 160 18, ${tx} 14, ${tx} 34" fill="none" stroke="${b.color}" stroke-width="2" stroke-opacity="0.48" stroke-linecap="round"/>`;
+            const bCol = branchColorOf(b);
+            return `<path d="M 160 2 C 160 18, ${tx} 14, ${tx} 34" fill="none" stroke="${bCol}" stroke-width="2" stroke-opacity="0.54" stroke-linecap="round"/>`;
           })
           .join('')}
-        <circle cx="160" cy="3" r="3" fill="var(--indigo)"/>
+        <circle cx="160" cy="3" r="3" fill="var(--ink)"/>
       </svg>
     `;
 
     const colsHtml = branches
       .map((b) => {
+        const bCol = branchColorOf(b);
         const nodesHtml = (b.nodes || [])
           .map((n, idx) => {
             const isSel = n.id === activeId;
@@ -1431,11 +1440,11 @@ function renderStats() {
             const badgeText = !n.unlocked ? '🔒' : isMax ? 'MAX' : `Lv.${n.level}`;
             const stemHtml =
               idx > 0
-                ? `<div class="sk-stem ${n.unlocked ? 'lit' : 'dim'}" style="--sk-color:${b.color}"></div>`
+                ? `<div class="sk-stem ${n.unlocked ? 'lit' : 'dim'}" style="--sk-color:${bCol}"></div>`
                 : '';
             return `
               ${stemHtml}
-              <button type="button" class="sk-node ${n.unlocked ? 'unlocked' : 'locked'} ${isMax ? 'max' : ''} ${isSel ? 'selected' : ''}" data-sk-id="${escapeHtml(n.id)}" style="--sk-color:${b.color}">
+              <button type="button" class="sk-node ${n.unlocked ? 'unlocked' : 'locked'} ${isMax ? 'max' : ''} ${isSel ? 'selected' : ''}" data-sk-id="${escapeHtml(n.id)}" style="--sk-color:${bCol}">
                 <span class="sk-orb">
                   <span class="sk-orb-emoji">${escapeHtml(n.icon || '✦')}</span>
                   <span class="sk-lv-tag ${isMax ? 'max' : ''}">${badgeText}</span>
@@ -1446,7 +1455,7 @@ function renderStats() {
           })
           .join('');
         return `
-          <div class="sk-col" style="--sk-color:${b.color}">
+          <div class="sk-col" style="--sk-color:${bCol}">
             <div class="sk-col-head">${escapeHtml(b.name)}</div>
             <div class="sk-col-nodes">${nodesHtml}</div>
           </div>
@@ -1489,11 +1498,11 @@ function renderStats() {
         <svg viewBox="0 0 66 66" aria-hidden="true">
           <defs>
             <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#6366F1"/>
-              <stop offset="100%" stop-color="#14B8A6"/>
+              <stop offset="0%" stop-color="#14181F"/>
+              <stop offset="100%" stop-color="#14181F"/>
             </linearGradient>
           </defs>
-          <circle cx="33" cy="33" r="${rr}" fill="none" stroke="rgba(99,102,241,0.14)" stroke-width="6"/>
+          <circle cx="33" cy="33" r="${rr}" fill="none" stroke="rgba(20,24,31,0.16)" stroke-width="6"/>
           <circle cx="33" cy="33" r="${rr}" fill="none" stroke="url(#ringGrad)" stroke-width="6" stroke-linecap="round" stroke-dasharray="${ringDash}"/>
         </svg>
         <div class="ring-center">
@@ -1632,7 +1641,7 @@ function applyTheme(theme) {
   $('theme-icon-sun').classList.toggle('hidden', isDark);
   $('theme-icon-moon').classList.toggle('hidden', !isDark);
   $('toggle-dark-mode').checked = isDark;
-  $('theme-color-meta').setAttribute('content', isDark ? '#0D0F16' : '#F5F7FB');
+  $('theme-color-meta').setAttribute('content', isDark ? '#0B0D10' : '#F2F3F6');
 }
 
 function initEvents() {

@@ -1,38 +1,45 @@
 :root {
-  /* Glacier White + Editorial Gallery Luxury Tokens */
-  --bg: #F7F8FB;
+  /* Designer Mint #5BE4AC x Butter #FFCC43 x Sky #61BFF3 x Obsidian #181D25 (60/30/10 System) */
+  --bg: #F2F3F6;
   --surface: #FFFFFF;
-  --surface-muted: #EEF1F8;
-  --hero-grad-1: #FFFFFF;
-  --hero-grad-2: #F4F5FE;
-  --hero-grad-3: #F8F3FD;
-  --hero-border: rgba(91, 103, 220, 0.12);
-  --card-border: rgba(15, 23, 42, 0.045);
-  --ink: #0F172A;
-  --ink-secondary: #5B687C;
-  --ink-tertiary: #94A3B8;
-  --hairline: rgba(15, 23, 42, 0.06);
-  --accent: #5B67DC;
-  --accent-soft: rgba(91, 103, 220, 0.10);
-  --accent-grad: linear-gradient(135deg, #5B7CFA 0%, #736AE8 55%, #9B7CF2 100%);
-  --teal: #0D9488;
-  --teal-soft: rgba(20, 184, 166, 0.11);
-  --amber: #D97706;
-  --amber-soft: rgba(245, 158, 11, 0.12);
-  --indigo: #5B67DC;
-  --indigo-soft: rgba(91, 103, 220, 0.10);
-  --rose: #E11D48;
-  --rose-soft: rgba(225, 29, 72, 0.09);
-  --claude-bg: rgba(217, 119, 87, 0.11);
-  --claude-ink: #C25938;
-  --gemini-bg: rgba(91, 103, 220, 0.10);
-  --gemini-ink: #515ED1;
-  --codex-bg: rgba(16, 185, 129, 0.11);
-  --codex-ink: #047857;
-  --green: #10B981;
-  --danger: #EF4444;
-  --shadow: 0 10px 30px rgba(24, 32, 72, 0.036), 0 1px 2px rgba(15, 23, 42, 0.018);
-  --bar-bg: rgba(247, 248, 251, 0.88);
+  --surface-muted: #E6EBF0;
+  --mint: #5BE4AC;
+  --butter: #FFCC43;
+  --sky: #61BFF3;
+  --obsidian: #181D25;
+  --hero-grad-1: #5BE4AC;
+  --hero-grad-2: #6AE8B4;
+  --hero-grad-3: #7CEDBF;
+  --hero-ink: #14181F;
+  --hero-ink-sub: rgba(20, 24, 31, 0.72);
+  --hero-ink-muted: rgba(20, 24, 31, 0.56);
+  --hero-border: rgba(20, 24, 31, 0.08);
+  --card-border: rgba(24, 29, 37, 0.055);
+  --ink: #181D25;
+  --ink-secondary: #5C6776;
+  --ink-tertiary: #8C97A7;
+  --hairline: rgba(24, 29, 37, 0.075);
+  --accent: #0E9960;
+  --accent-soft: rgba(91, 228, 172, 0.22);
+  --accent-grad: linear-gradient(135deg, #5BE4AC 0%, #61BFF3 100%);
+  --teal: #0E9960;
+  --teal-soft: rgba(91, 228, 172, 0.22);
+  --amber: #C98B00;
+  --amber-soft: rgba(255, 204, 67, 0.24);
+  --indigo: #1B82C4;
+  --indigo-soft: rgba(97, 191, 243, 0.20);
+  --rose: #E04F5F;
+  --rose-soft: rgba(224, 79, 95, 0.12);
+  --claude-bg: rgba(255, 204, 67, 0.24);
+  --claude-ink: #B37700;
+  --gemini-bg: rgba(97, 191, 243, 0.20);
+  --gemini-ink: #1678B8;
+  --codex-bg: rgba(91, 228, 172, 0.22);
+  --codex-ink: #0C8A56;
+  --green: #0E9960;
+  --danger: #E04F5F;
+  --shadow: 0 8px 26px rgba(24, 29, 37, 0.045), 0 1px 2px rgba(24, 29, 37, 0.02);
+  --bar-bg: rgba(242, 243, 246, 0.88);
   --nav-bg: rgba(255, 255, 255, 0.92);
   --font: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif;
   --safe-top: env(safe-area-inset-top, 0px);
@@ -40,40 +47,43 @@
 }
 
 [data-theme="dark"] {
-  --bg: #0D0F16;
-  --surface: #171A24;
-  --surface-muted: #212536;
-  --hero-grad-1: #1B1E2E;
-  --hero-grad-2: #191B2C;
-  --hero-grad-3: #201C2F;
-  --hero-border: rgba(139, 150, 248, 0.18);
-  --card-border: rgba(248, 250, 252, 0.06);
-  --ink: #F8FAFC;
-  --ink-secondary: #9AA7BC;
-  --ink-tertiary: #64748B;
-  --hairline: rgba(248, 250, 252, 0.08);
-  --accent: #8B96F8;
-  --accent-soft: rgba(139, 150, 248, 0.16);
-  --accent-grad: linear-gradient(135deg, #6E8CFB 0%, #897CF0 55%, #B092F8 100%);
-  --teal: #2DD4BF;
-  --teal-soft: rgba(45, 212, 191, 0.16);
-  --amber: #FBBF24;
-  --amber-soft: rgba(251, 191, 36, 0.16);
-  --indigo: #8B96F8;
-  --indigo-soft: rgba(139, 150, 248, 0.16);
-  --rose: #FB7185;
-  --rose-soft: rgba(251, 113, 133, 0.15);
-  --claude-bg: rgba(232, 139, 107, 0.18);
-  --claude-ink: #F2A68C;
-  --gemini-bg: rgba(139, 150, 248, 0.18);
-  --gemini-ink: #A3ACFA;
-  --codex-bg: rgba(52, 211, 153, 0.17);
-  --codex-ink: #6EE7B7;
-  --green: #34D399;
-  --danger: #F87171;
-  --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-  --bar-bg: rgba(13, 15, 22, 0.86);
-  --nav-bg: rgba(23, 26, 36, 0.92);
+  --bg: #0B0D10;
+  --surface: #15181F;
+  --surface-muted: #202530;
+  --hero-grad-1: #5BE4AC;
+  --hero-grad-2: #52DCA3;
+  --hero-grad-3: #4BD49B;
+  --hero-ink: #111418;
+  --hero-ink-sub: rgba(17, 20, 24, 0.76);
+  --hero-ink-muted: rgba(17, 20, 24, 0.58);
+  --hero-border: rgba(91, 228, 172, 0.24);
+  --card-border: rgba(255, 255, 255, 0.07);
+  --ink: #F5F7FA;
+  --ink-secondary: #A1ADBD;
+  --ink-tertiary: #6C788A;
+  --hairline: rgba(255, 255, 255, 0.08);
+  --accent: #5BE4AC;
+  --accent-soft: rgba(91, 228, 172, 0.16);
+  --accent-grad: linear-gradient(135deg, #5BE4AC 0%, #61BFF3 100%);
+  --teal: #5BE4AC;
+  --teal-soft: rgba(91, 228, 172, 0.16);
+  --amber: #FFCC43;
+  --amber-soft: rgba(255, 204, 67, 0.18);
+  --indigo: #61BFF3;
+  --indigo-soft: rgba(97, 191, 243, 0.18);
+  --rose: #FF6B7B;
+  --rose-soft: rgba(255, 107, 123, 0.16);
+  --claude-bg: rgba(255, 204, 67, 0.18);
+  --claude-ink: #FFCC43;
+  --gemini-bg: rgba(97, 191, 243, 0.18);
+  --gemini-ink: #61BFF3;
+  --codex-bg: rgba(91, 228, 172, 0.18);
+  --codex-ink: #5BE4AC;
+  --green: #5BE4AC;
+  --danger: #FF6B7B;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+  --bar-bg: rgba(11, 13, 16, 0.88);
+  --nav-bg: rgba(21, 24, 31, 0.94);
 }
 
 * {
@@ -269,7 +279,7 @@ html, body {
 
 .date-pill.active {
   background: var(--hero-grad-1);
-  color: var(--ink);
+  color: var(--hero-ink);
   margin-bottom: -1px;
   padding-bottom: 12px;
 }
@@ -303,7 +313,8 @@ html, body {
 }
 
 .date-pill.active .dp-week {
-  color: var(--accent);
+  color: var(--hero-ink);
+  opacity: 0.72;
   font-weight: 600;
 }
 
@@ -323,15 +334,15 @@ html, body {
 }
 
 .date-pill.active .dp-dot {
-  background: var(--accent-grad);
+  background: var(--hero-ink);
   opacity: 1;
 }
 
-/* 1. Seamless Connected Hero Card + Mist Blue-Violet Silk Gradient */
+/* 1. Seamless Connected Hero Card (Mint Emerald #5BE4AC + Obsidian Ink) */
 .hero-card {
   background: linear-gradient(180deg, var(--hero-grad-1) 0%, var(--hero-grad-2) 66%, var(--hero-grad-3) 100%);
   border: none;
-  color: var(--ink);
+  color: var(--hero-ink);
   border-radius: 22px;
   padding: 20px 20px 18px;
   box-shadow: none;
@@ -356,9 +367,9 @@ html, body {
 
 .hero-date {
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0.01em;
-  color: var(--ink-tertiary);
+  color: var(--hero-ink-sub);
   font-variant-numeric: tabular-nums;
 }
 
@@ -368,18 +379,16 @@ html, body {
   gap: 4px;
   padding: 3px 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 0.5px solid rgba(91, 103, 220, 0.14);
+  background: rgba(255, 255, 255, 0.88);
+  border: none;
   font-size: 11.5px;
-  font-weight: 500;
-  color: var(--ink-secondary);
+  font-weight: 600;
+  color: var(--hero-ink);
 }
 
 [data-theme="dark"] .hero-mood {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(139, 150, 248, 0.18);
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--hero-ink);
 }
 
 .hero-title {
@@ -388,27 +397,27 @@ html, body {
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.38;
-  color: var(--ink);
+  color: var(--hero-ink);
 }
 
 .hero-summary {
   margin: 0;
   font-size: 13.6px;
   line-height: 1.7;
-  color: var(--ink-secondary);
+  color: var(--hero-ink-sub);
 }
 
 .hero-story {
   margin-top: 15px;
   padding-top: 15px;
-  border-top: 0.5px solid rgba(91, 103, 220, 0.12);
+  border-top: 0.5px solid rgba(20, 24, 31, 0.14);
 }
 
 [data-theme="dark"] .hero-story {
-  border-top-color: rgba(139, 150, 248, 0.14);
+  border-top-color: rgba(17, 20, 24, 0.16);
 }
 
-/* Frameless Seamless SVG Activity Curve directly on Hero Silk */
+/* Frameless Seamless SVG Activity Curve directly on Mint Hero */
 .curve-box {
   background: transparent;
   border: none;
@@ -427,12 +436,12 @@ html, body {
   justify-content: space-between;
   margin-bottom: 4px;
   font-size: 11px;
-  color: var(--ink-tertiary);
+  color: var(--hero-ink-muted);
 }
 
 .curve-peak {
-  color: var(--accent);
-  font-weight: 600;
+  color: var(--hero-ink);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -448,11 +457,11 @@ html, body {
   justify-content: space-between;
   margin-top: 3px;
   font-size: 10px;
-  color: var(--ink-tertiary);
+  color: var(--hero-ink-muted);
   font-variant-numeric: tabular-nums;
 }
 
-/* 2. Top Spotlight 3-Column Metrics Fused Directly into Hero */
+/* 2. Top Spotlight 3-Column Metrics Fused Directly into Hero (Centered!) */
 .hero-metrics-bar {
   margin-top: 4px;
   padding: 2px 0 0;
@@ -465,31 +474,31 @@ html, body {
 .hero-metric-item {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  text-align: left;
+  align-items: center;
+  text-align: center;
   gap: 3px;
 }
 
 .hero-metric-val {
   font-size: 24px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
-  color: var(--ink);
+  color: var(--hero-ink);
 }
 
 .hero-metric-unit {
   font-size: 12px;
-  font-weight: 500;
-  color: var(--ink-tertiary);
+  font-weight: 600;
+  color: var(--hero-ink-sub);
   margin-left: 2px;
 }
 
 .hero-metric-lbl {
   font-size: 11.5px;
-  font-weight: 500;
-  color: var(--ink-tertiary);
+  font-weight: 600;
+  color: var(--hero-ink-muted);
   letter-spacing: 0.01em;
 }
 
@@ -1423,13 +1432,13 @@ html, body {
   padding-top: 2px;
 }
 
-/* 1. Silk Pastel Milestone Banner + Completion Ring */
+/* 1. Mint Emerald Milestone Banner + Completion Ring */
 .memoir-hero {
-  background: linear-gradient(135deg, #F2F4FF 0%, #F9F2FE 52%, #FFF5EE 100%);
-  border: 1px solid rgba(91, 103, 220, 0.11);
+  background: linear-gradient(135deg, #5BE4AC 0%, #6CE8B6 60%, #7CECC0 100%);
+  border: none;
   border-radius: 24px;
   padding: 20px 20px;
-  box-shadow: var(--shadow);
+  box-shadow: 0 10px 24px rgba(24, 29, 37, 0.06);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1437,8 +1446,8 @@ html, body {
 }
 
 [data-theme="dark"] .memoir-hero {
-  background: linear-gradient(135deg, #1B2235 0%, #241D33 52%, #2B1F21 100%);
-  border-color: rgba(129, 140, 248, 0.18);
+  background: linear-gradient(135deg, #5BE4AC 0%, #52DCA3 60%, #4BD49B 100%);
+  border: none;
 }
 
 .memoir-hero-left {
@@ -1454,7 +1463,7 @@ html, body {
   border-radius: 50%;
   background: #FFFFFF;
   padding: 3px;
-  box-shadow: 0 6px 14px rgba(99, 102, 241, 0.14);
+  box-shadow: 0 6px 14px rgba(20, 24, 31, 0.14);
   flex-shrink: 0;
   object-fit: cover;
 }
@@ -1462,7 +1471,7 @@ html, body {
 .memoir-eyebrow {
   font-size: 11px;
   font-weight: 700;
-  color: var(--indigo);
+  color: var(--hero-ink-sub);
   letter-spacing: 0.03em;
   margin-bottom: 3px;
   white-space: nowrap;
@@ -1471,9 +1480,9 @@ html, body {
 .memoir-headline {
   margin: 0;
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: -0.01em;
-  color: var(--ink);
+  color: var(--hero-ink);
   line-height: 1.28;
   white-space: nowrap;
 }
@@ -1481,7 +1490,8 @@ html, body {
 .memoir-sub {
   margin-top: 4px;
   font-size: 12px;
-  color: var(--ink-secondary);
+  font-weight: 500;
+  color: var(--hero-ink-sub);
   white-space: nowrap;
 }
 
@@ -1509,13 +1519,14 @@ html, body {
 .ring-pct {
   font-size: 14px;
   font-weight: 800;
-  color: var(--ink);
+  color: var(--hero-ink);
   font-variant-numeric: tabular-nums;
 }
 
 .ring-lbl {
   font-size: 9.5px;
-  color: var(--ink-secondary);
+  font-weight: 600;
+  color: var(--hero-ink-sub);
 }
 
 /* 2. Unified Editorial 2x2 KPI Card (Keeping Clean Emojis) */
@@ -1740,17 +1751,17 @@ html, body {
 }
 
 .model-seg-gemini {
-  background: linear-gradient(90deg, #60A5FA, #4F46E5);
+  background: linear-gradient(90deg, #61BFF3, #309CE0);
   border-radius: 999px;
 }
 
 .model-seg-claude {
-  background: linear-gradient(90deg, #F59E6C, #D97757);
+  background: linear-gradient(90deg, #FFCC43, #F0B016);
   border-radius: 999px;
 }
 
 .model-seg-codex {
-  background: linear-gradient(90deg, #34D399, #059669);
+  background: linear-gradient(90deg, #5BE4AC, #23C282);
   border-radius: 999px;
 }
 
@@ -2170,8 +2181,8 @@ html, body {
   border-radius: 50%;
   background: #FFFFFF;
   padding: 2px;
-  border: 1.5px solid rgba(91, 103, 220, 0.16);
-  box-shadow: 0 6px 18px rgba(91, 103, 220, 0.14);
+  border: 2px solid var(--mint);
+  box-shadow: 0 6px 18px rgba(24, 29, 37, 0.08);
   object-fit: cover;
 }
 
@@ -2222,38 +2233,49 @@ html, body {
 }
 
 .imsg-row.user .imsg-bubble {
-  background: var(--accent-grad);
+  background: var(--obsidian);
   color: #FFFFFF;
   border-radius: 20px 20px 6px 20px;
-  box-shadow: 0 6px 18px rgba(91, 103, 220, 0.22);
+  box-shadow: 0 6px 18px rgba(24, 29, 37, 0.14);
+}
+
+[data-theme="dark"] .imsg-row.user .imsg-bubble {
+  background: var(--mint);
+  color: #111418;
+  box-shadow: 0 6px 18px rgba(91, 228, 172, 0.18);
 }
 
 .imsg-row.assistant .imsg-bubble {
   background: var(--surface);
   color: var(--ink);
-  border: 1px solid rgba(91, 103, 220, 0.11);
+  border: 1px solid var(--card-border);
   border-radius: 20px 20px 20px 6px;
-  box-shadow: 0 4px 16px rgba(30, 38, 82, 0.048), 0 1px 2px rgba(15, 23, 42, 0.02);
+  box-shadow: var(--shadow);
 }
 
 [data-theme="dark"] .imsg-row.assistant .imsg-bubble {
-  background: #1D2030;
-  color: #F8FAFC;
-  border-color: rgba(139, 150, 248, 0.16);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  background: #161A22;
+  color: #F5F7FA;
+  border-color: rgba(91, 228, 172, 0.16);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
 }
 
 .imsg-bubble code {
   padding: 1px 6px;
   border-radius: 6px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--sky-soft, rgba(97, 191, 243, 0.20));
+  color: var(--gemini-ink);
   font-size: 12.5px;
 }
 
 .imsg-row.user .imsg-bubble code {
-  background: rgba(255, 255, 255, 0.20);
+  background: rgba(255, 255, 255, 0.18);
   color: #FFFFFF;
+}
+
+[data-theme="dark"] .imsg-row.user .imsg-bubble code {
+  background: rgba(17, 20, 24, 0.14);
+  color: #111418;
 }
 
 .imsg-dock {
@@ -2280,7 +2302,7 @@ html, body {
 
 .imsg-quick-pill {
   flex-shrink: 0;
-  border: 1px solid rgba(91, 103, 220, 0.12);
+  border: 1px solid var(--card-border);
   background: var(--surface);
   color: var(--ink-secondary);
   font-family: inherit;
@@ -2288,15 +2310,15 @@ html, body {
   font-weight: 500;
   padding: 6px 12px;
   border-radius: 999px;
-  box-shadow: 0 2px 8px rgba(30, 38, 82, 0.035);
+  box-shadow: 0 2px 8px rgba(24, 29, 37, 0.035);
   cursor: pointer;
   transition: transform 0.12s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .imsg-quick-pill:active {
   transform: scale(0.96);
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--mint);
+  color: var(--ink);
 }
 
 .imsg-composer {
@@ -2304,16 +2326,16 @@ html, body {
   align-items: flex-end;
   gap: 8px;
   background: var(--surface);
-  border: 1px solid rgba(91, 103, 220, 0.16);
+  border: 1px solid var(--hairline);
   border-radius: 999px;
   padding: 5px 5px 5px 16px;
-  box-shadow: 0 4px 18px rgba(30, 38, 82, 0.055);
+  box-shadow: 0 4px 18px rgba(24, 29, 37, 0.055);
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .imsg-composer:focus-within {
-  border-color: rgba(91, 103, 220, 0.40);
-  box-shadow: 0 4px 20px rgba(91, 103, 220, 0.12);
+  border-color: var(--mint);
+  box-shadow: 0 4px 20px rgba(91, 228, 172, 0.22);
 }
 
 .imsg-composer textarea {
@@ -2336,9 +2358,9 @@ html, body {
   height: 30px;
   border-radius: 50%;
   border: none;
-  background: var(--accent-grad);
-  color: #FFFFFF;
-  box-shadow: 0 4px 12px rgba(91, 103, 220, 0.28);
+  background: var(--mint);
+  color: #14181F;
+  box-shadow: 0 4px 12px rgba(91, 228, 172, 0.34);
   display: grid;
   place-items: center;
   flex-shrink: 0;
