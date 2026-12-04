@@ -686,23 +686,22 @@ async function renderTodayView() {
           <h1 class="hero-title">${escapeHtml(entry.title)}</h1>
           <p class="hero-summary">${escapeHtml(entry.journal || '')}</p>
           ${renderActivityCurveSvg(entry.hourlyActivity, entry.peakHour)}
+          <div class="hero-metrics-bar" aria-label="今日数据">
+            <div class="hero-metric-item">
+              <div class="hero-metric-val">${st.userMessages || 0}<span class="hero-metric-unit">次</span></div>
+              <div class="hero-metric-lbl">今日对话</div>
+            </div>
+            <div class="hero-metric-item">
+              <div class="hero-metric-val">${tok.val}<span class="hero-metric-unit">${tok.unit}</span></div>
+              <div class="hero-metric-lbl">消耗算力</div>
+            </div>
+            <div class="hero-metric-item">
+              <div class="hero-metric-val">${events.length}<span class="hero-metric-unit">件</span></div>
+              <div class="hero-metric-lbl">完成事项</div>
+            </div>
+          </div>
         </section>
       </div>
-
-      <section class="metrics-trio" aria-label="今日数据">
-        <div class="metric-tile">
-          <div class="metric-value">${st.userMessages || 0}<span class="metric-unit">次</span></div>
-          <div class="metric-label">今日对话</div>
-        </div>
-        <div class="metric-tile">
-          <div class="metric-value">${tok.val}<span class="metric-unit">${tok.unit}</span></div>
-          <div class="metric-label">消耗算力</div>
-        </div>
-        <div class="metric-tile">
-          <div class="metric-value">${events.length}<span class="metric-unit">件</span></div>
-          <div class="metric-label">完成事项</div>
-        </div>
-      </section>
 
       <div class="section-row">
         <span class="section-label">今日事项</span>
