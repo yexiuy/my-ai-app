@@ -418,29 +418,29 @@ function getThemeCharts() {
       },
     };
   }
-  // Light Mode: SmartTasker #316AFD Royal Blue x #ACE828 Lime x #4075FF Cobalt x #84A6FD Periwinkle x #E3EDCB Sage
+  // Light Mode: PAPEROO / PAWDAY Electric Blue #246BFF Canvas + Bold Candy Color-Blocks (#FFC2E2 / #FFE066 / #9CF0D4 / #D3C1FF / #FF7A2F)
   return {
-    waveStroke: '#FFFFFF',
-    waveFill: '#FFFFFF',
-    waveFillOpacity: '0.24',
-    wavePeakFill: '#ACE828',
-    wavePeakStroke: '#0E1329',
-    ringStart: '#ACE828',
-    ringEnd: '#E3EDCB',
-    ringTrack: 'rgba(255,255,255,0.22)',
-    lineStops: ['#316AFD', '#84A6FD', '#8FD119'],
-    areaTop: '#316AFD',
-    areaBot: '#84A6FD',
-    dotStroke: '#316AFD',
-    dotActFill: '#ACE828',
-    dotActStroke: '#0E1329',
-    dotActHalo: '#ACE828',
-    donut: ['#316AFD', '#ACE828', '#84A6FD', '#0E1329', '#4075FF', '#C4DA8C'],
+    waveStroke: '#246BFF',
+    waveFill: '#246BFF',
+    waveFillOpacity: '0.18',
+    wavePeakFill: '#FFE066',
+    wavePeakStroke: '#111625',
+    ringStart: '#246BFF',
+    ringEnd: '#111625',
+    ringTrack: 'rgba(17,22,37,0.16)',
+    lineStops: ['#246BFF', '#FF6FB5', '#FF7A2F'],
+    areaTop: '#246BFF',
+    areaBot: '#FF6FB5',
+    dotStroke: '#246BFF',
+    dotActFill: '#FFE066',
+    dotActStroke: '#111625',
+    dotActHalo: '#FFE066',
+    donut: ['#246BFF', '#FF7EB6', '#FFE066', '#3ADCA8', '#FF7A2F', '#A78BFA'],
     skillBranches: {
-      agent: '#316AFD',
-      commerce: '#7BB411',
-      data: '#5D86FA',
-      builder: '#18213D',
+      agent: '#246BFF',
+      commerce: '#F59E0B',
+      data: '#16B987',
+      builder: '#EC4899',
     },
   };
 }
@@ -1702,7 +1702,7 @@ function applyTheme(theme) {
   $('theme-icon-sun').classList.toggle('hidden', isDark);
   $('theme-icon-moon').classList.toggle('hidden', !isDark);
   $('toggle-dark-mode').checked = isDark;
-  $('theme-color-meta').setAttribute('content', isDark ? '#0A0C0F' : '#F2F5FC');
+  $('theme-color-meta').setAttribute('content', isDark ? '#0A0C0F' : '#246BFF');
   if (state.index) {
     renderTodayView();
     renderStats();
