@@ -1,55 +1,55 @@
 :root {
-  /* Light Mode: PAPEROO / PAWDAY Bold Electric Blue #246BFF Canvas + Candy Color-Block Cards */
-  --bg: #246BFF;
-  --on-bg: #FFFFFF;
-  --on-bg-sub: rgba(255, 255, 255, 0.80);
-  --on-bg-muted: rgba(255, 255, 255, 0.62);
-  --surface: #FFFFFF;
-  --surface-muted: #EEF2FF;
-  --royal: #246BFF;
-  --cobalt: #3B7DFF;
-  --lime: #FFE066;
-  --periwinkle: #D3C1FF;
-  --sage: #9CF0D4;
-  --mint: #5BE4AC;
+  /* Light Mode: Pure White #FFFFFF Canvas + Museum Klein Blue #002EA5 x Emerald #19CF9D x Ice Mint #A6F5D9 */
+  --bg: #FFFFFF;
+  --on-bg: #002EA5;
+  --on-bg-sub: #4F6396;
+  --on-bg-muted: #8C9BC0;
+  --surface: #F6F8FC;
+  --surface-muted: #EBEEF6;
+  --royal: #002EA5;
+  --cobalt: #0038C7;
+  --lime: #19CF9D;
+  --periwinkle: #A6F5D9;
+  --sage: #A6F5D9;
+  --mint: #19CF9D;
   --butter: #FFCC43;
   --sky: #61BFF3;
-  --obsidian: #111625;
-  --hero-grad-1: #FFFFFF;
-  --hero-grad-2: #FFFFFF;
-  --hero-grad-3: #F6F9FF;
-  --hero-ink: #111625;
-  --hero-ink-sub: #525E75;
-  --hero-ink-muted: #8491A8;
+  --obsidian: #002EA5;
+  --hero-grad-1: #002EA5;
+  --hero-grad-2: #002996;
+  --hero-grad-3: #002382;
+  --hero-ink: #FFFFFF;
+  --hero-ink-sub: rgba(255, 255, 255, 0.84);
+  --hero-ink-muted: #A6F5D9;
   --hero-border: transparent;
-  --hero-divider: rgba(17, 22, 37, 0.08);
-  --card-border: rgba(17, 22, 37, 0.05);
-  --ink: #111625;
-  --ink-secondary: #525E75;
-  --ink-tertiary: #8491A8;
-  --hairline: rgba(17, 22, 37, 0.08);
-  --accent: #246BFF;
-  --accent-soft: rgba(36, 107, 255, 0.11);
-  --accent-grad: linear-gradient(135deg, #246BFF 0%, #4E86FF 100%);
-  --teal: #16B987;
-  --teal-soft: rgba(156, 240, 212, 0.36);
-  --amber: #E87A14;
-  --amber-soft: rgba(255, 224, 102, 0.36);
-  --indigo: #246BFF;
-  --indigo-soft: rgba(36, 107, 255, 0.12);
-  --rose: #EC4899;
-  --rose-soft: rgba(255, 194, 226, 0.42);
-  --claude-bg: rgba(255, 122, 47, 0.15);
-  --claude-ink: #D95B16;
-  --gemini-bg: rgba(36, 107, 255, 0.12);
-  --gemini-ink: #246BFF;
-  --codex-bg: rgba(22, 185, 135, 0.15);
-  --codex-ink: #0F966D;
-  --green: #16B987;
-  --danger: #EF4444;
-  --shadow: 0 10px 26px rgba(10, 32, 110, 0.16), 0 2px 6px rgba(10, 32, 110, 0.08);
-  --bar-bg: rgba(36, 107, 255, 0.90);
-  --nav-bg: #FFFFFF;
+  --hero-divider: rgba(166, 245, 217, 0.24);
+  --card-border: rgba(0, 46, 165, 0.085);
+  --ink: #081B4B;
+  --ink-secondary: #435785;
+  --ink-tertiary: #7E8FB5;
+  --hairline: rgba(0, 46, 165, 0.09);
+  --accent: #002EA5;
+  --accent-soft: rgba(0, 46, 165, 0.09);
+  --accent-grad: linear-gradient(135deg, #002EA5 0%, #19CF9D 100%);
+  --teal: #12B88A;
+  --teal-soft: rgba(25, 207, 157, 0.18);
+  --amber: #002EA5;
+  --amber-soft: rgba(166, 245, 217, 0.45);
+  --indigo: #002EA5;
+  --indigo-soft: rgba(0, 46, 165, 0.10);
+  --rose: #E5485C;
+  --rose-soft: rgba(229, 72, 92, 0.12);
+  --claude-bg: rgba(166, 245, 217, 0.42);
+  --claude-ink: #002EA5;
+  --gemini-bg: rgba(0, 46, 165, 0.10);
+  --gemini-ink: #002EA5;
+  --codex-bg: rgba(25, 207, 157, 0.18);
+  --codex-ink: #0A8C68;
+  --green: #12B88A;
+  --danger: #E5485C;
+  --shadow: 0 8px 24px rgba(0, 46, 165, 0.055), 0 1px 2px rgba(0, 46, 165, 0.03);
+  --bar-bg: rgba(255, 255, 255, 0.92);
+  --nav-bg: rgba(255, 255, 255, 0.96);
   --font: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -182,8 +182,8 @@ html, body {
   padding: 4px 10px;
   border-radius: 999px;
   border: none;
-  background: #FFE066;
-  color: #111625;
+  background: #A6F5D9;
+  color: #002EA5;
   font-family: inherit;
   font-size: 12px;
   font-weight: 700;
@@ -204,9 +204,9 @@ html, body {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  border: none;
-  background: rgba(255, 255, 255, 0.18);
-  color: #FFFFFF;
+  border: 1px solid rgba(0, 46, 165, 0.10);
+  background: #F4F6FA;
+  color: #002EA5;
   box-shadow: none;
   display: grid;
   place-items: center;
@@ -215,6 +215,7 @@ html, body {
 }
 
 [data-theme="dark"] .circle-btn {
+  border: none;
   background: var(--surface);
   color: var(--ink-secondary);
   box-shadow: var(--shadow);
@@ -339,7 +340,7 @@ html, body {
 }
 
 .date-pill.active .dp-week {
-  color: var(--accent);
+  color: #A6F5D9;
   opacity: 1;
   font-weight: 700;
 }
@@ -365,7 +366,7 @@ html, body {
 }
 
 .date-pill.active .dp-dot {
-  background: var(--accent);
+  background: #19CF9D;
   opacity: 1;
 }
 
@@ -414,11 +415,11 @@ html, body {
   gap: 4px;
   padding: 4px 11px;
   border-radius: 999px;
-  background: #FFE066;
+  background: #A6F5D9;
   border: none;
   font-size: 11.5px;
   font-weight: 700;
-  color: #111625;
+  color: #002EA5;
 }
 
 [data-theme="dark"] .hero-mood {
@@ -521,6 +522,10 @@ html, body {
   letter-spacing: -0.025em;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
+  color: #19CF9D;
+}
+
+[data-theme="dark"] .hero-metric-val {
   color: var(--hero-ink);
 }
 
@@ -678,47 +683,45 @@ html, body {
   display: none;
 }
 
-/* Light Mode: Exact PAPEROO Candy Color-Block Cards (#FFC2E2 Pink -> #FFE066 Yellow -> #9CF0D4 Mint -> #D3C1FF Lilac) */
-.topic-row.editorial:nth-child(4n + 1) {
-  background: #FFC2E2;
+/* Light Mode: Exact Brand Studio Cards (#19CF9D Emerald -> #A6F5D9 Ice Mint -> #F4F6FA Cloud White) with Klein Blue #002EA5 Ink */
+.topic-row.editorial:nth-child(3n + 1) {
+  background: #19CF9D;
   border-color: transparent;
+  box-shadow: 0 8px 22px rgba(25, 207, 157, 0.18);
 }
 
-.topic-row.editorial:nth-child(4n + 2) {
-  background: #FFE066;
+.topic-row.editorial:nth-child(3n + 2) {
+  background: #A6F5D9;
   border-color: transparent;
+  box-shadow: 0 8px 22px rgba(166, 245, 217, 0.24);
 }
 
-.topic-row.editorial:nth-child(4n + 3) {
-  background: #9CF0D4;
-  border-color: transparent;
-}
-
-.topic-row.editorial:nth-child(4n + 4) {
-  background: #D3C1FF;
-  border-color: transparent;
+.topic-row.editorial:nth-child(3n + 3) {
+  background: #F4F6FA;
+  border-color: rgba(0, 46, 165, 0.08);
+  box-shadow: 0 6px 18px rgba(0, 46, 165, 0.04);
 }
 
 .topic-row.editorial .topic-title,
 .topic-row.editorial .model-mark,
 .topic-row.editorial .topic-token-detail strong {
-  color: #111625;
+  color: #002EA5;
 }
 
 .topic-row.editorial .topic-desc,
 .topic-row.editorial .topic-bullets,
 .topic-row.editorial .topic-pitfall {
-  color: rgba(17, 22, 37, 0.78);
+  color: rgba(0, 46, 165, 0.80);
 }
 
 .topic-row.editorial .topic-ed-cat,
 .topic-row.editorial .topic-ed-tok,
 .topic-row.editorial .topic-token-detail {
-  color: rgba(17, 22, 37, 0.58);
+  color: rgba(0, 46, 165, 0.62);
 }
 
 .topic-row.editorial .topic-extra {
-  border-top-color: rgba(17, 22, 37, 0.14);
+  border-top-color: rgba(0, 46, 165, 0.16);
 }
 
 /* Dark Mode: Exact #FFCC43 Butter -> #61BFF3 Sky -> #5BE4AC Mint Color-Block Cards */
@@ -987,9 +990,9 @@ html, body {
   width: 100%;
   padding: 12px 16px;
   border-radius: 16px;
-  border: 1px dashed rgba(255, 255, 255, 0.42);
-  background: rgba(255, 255, 255, 0.14);
-  color: var(--on-bg);
+  border: 1px dashed rgba(0, 46, 165, 0.24);
+  background: #F6F8FC;
+  color: var(--on-bg-sub);
   font-family: inherit;
   font-size: 13px;
   font-weight: 500;
@@ -1583,13 +1586,13 @@ html, body {
   padding-top: 2px;
 }
 
-/* 1. PAPEROO Butter Yellow #FFE066 (Light) / Mint Emerald #5BE4AC (Dark) Milestone Banner */
+/* 1. Museum Klein Blue #002EA5 (Light) / Mint Emerald #5BE4AC (Dark) Milestone Banner */
 .memoir-hero {
-  background: linear-gradient(135deg, #FFE066 0%, #FFE885 100%);
+  background: linear-gradient(135deg, #002EA5 0%, #002791 100%);
   border: none;
   border-radius: 24px;
   padding: 20px 20px;
-  box-shadow: var(--shadow);
+  box-shadow: 0 12px 28px rgba(0, 46, 165, 0.20);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1903,17 +1906,17 @@ html, body {
 }
 
 .model-seg-gemini {
-  background: linear-gradient(90deg, #246BFF, #4E86FF);
+  background: linear-gradient(90deg, #002EA5, #1F54D4);
   border-radius: 999px;
 }
 
 .model-seg-claude {
-  background: linear-gradient(90deg, #FF7A2F, #FFA23A);
+  background: linear-gradient(90deg, #A6F5D9, #6DE8BE);
   border-radius: 999px;
 }
 
 .model-seg-codex {
-  background: linear-gradient(90deg, #3ADCA8, #16B987);
+  background: linear-gradient(90deg, #19CF9D, #0FA87E);
   border-radius: 999px;
 }
 
@@ -2187,7 +2190,7 @@ html, body {
   line-height: 1.75;
 }
 
-/* Floating Pill Bottom Bar (Exact PAPEROO White Pill on Electric Blue) */
+/* Floating Pill Bottom Bar (Clean White Pill on White Canvas with Klein Blue Border) */
 .bottom-bar {
   position: fixed;
   bottom: calc(10px + var(--safe-bottom));
@@ -2201,8 +2204,8 @@ html, body {
   padding: 9px 6px;
   border-radius: 999px;
   background: var(--nav-bg);
-  box-shadow: 0 12px 30px rgba(10, 32, 110, 0.24);
-  border: 0.5px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 10px 28px rgba(0, 46, 165, 0.12);
+  border: 1px solid rgba(0, 46, 165, 0.10);
 }
 
 [data-theme="dark"] .bottom-bar {
@@ -2410,10 +2413,10 @@ html, body {
 }
 
 .imsg-row.user .imsg-bubble {
-  background: #FFE066;
-  color: #111625;
+  background: #002EA5;
+  color: #FFFFFF;
   border-radius: 20px 20px 6px 20px;
-  box-shadow: 0 8px 20px rgba(10, 32, 110, 0.16);
+  box-shadow: 0 8px 20px rgba(0, 46, 165, 0.18);
 }
 
 [data-theme="dark"] .imsg-row.user .imsg-bubble {
@@ -2423,11 +2426,11 @@ html, body {
 }
 
 .imsg-row.assistant .imsg-bubble {
-  background: var(--surface);
-  color: var(--ink);
-  border: 1px solid var(--card-border);
+  background: #E8FBF3;
+  color: #002EA5;
+  border: 1px solid rgba(25, 207, 157, 0.28);
   border-radius: 20px 20px 20px 6px;
-  box-shadow: var(--shadow);
+  box-shadow: 0 4px 14px rgba(0, 46, 165, 0.04);
 }
 
 [data-theme="dark"] .imsg-row.assistant .imsg-bubble {
@@ -2540,9 +2543,9 @@ html, body {
   height: 30px;
   border-radius: 50%;
   border: none;
-  background: #246BFF;
-  color: #FFFFFF;
-  box-shadow: 0 4px 12px rgba(36, 107, 255, 0.34);
+  background: #19CF9D;
+  color: #002EA5;
+  box-shadow: 0 4px 12px rgba(25, 207, 157, 0.34);
   display: grid;
   place-items: center;
   flex-shrink: 0;

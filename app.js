@@ -418,29 +418,29 @@ function getThemeCharts() {
       },
     };
   }
-  // Light Mode: PAPEROO / PAWDAY Electric Blue #246BFF Canvas + Bold Candy Color-Blocks (#FFC2E2 / #FFE066 / #9CF0D4 / #D3C1FF / #FF7A2F)
+  // Light Mode: Pure White Canvas + Klein Blue #002EA5 x Vivid Emerald #19CF9D x Ice Mint #A6F5D9
   return {
-    waveStroke: '#246BFF',
-    waveFill: '#246BFF',
-    waveFillOpacity: '0.18',
-    wavePeakFill: '#FFE066',
-    wavePeakStroke: '#111625',
-    ringStart: '#246BFF',
-    ringEnd: '#111625',
-    ringTrack: 'rgba(17,22,37,0.16)',
-    lineStops: ['#246BFF', '#FF6FB5', '#FF7A2F'],
-    areaTop: '#246BFF',
-    areaBot: '#FF6FB5',
-    dotStroke: '#246BFF',
-    dotActFill: '#FFE066',
-    dotActStroke: '#111625',
-    dotActHalo: '#FFE066',
-    donut: ['#246BFF', '#FF7EB6', '#FFE066', '#3ADCA8', '#FF7A2F', '#A78BFA'],
+    waveStroke: '#19CF9D',
+    waveFill: '#19CF9D',
+    waveFillOpacity: '0.26',
+    wavePeakFill: '#A6F5D9',
+    wavePeakStroke: '#002EA5',
+    ringStart: '#19CF9D',
+    ringEnd: '#A6F5D9',
+    ringTrack: 'rgba(255,255,255,0.20)',
+    lineStops: ['#002EA5', '#0B7EC2', '#19CF9D'],
+    areaTop: '#19CF9D',
+    areaBot: '#002EA5',
+    dotStroke: '#002EA5',
+    dotActFill: '#19CF9D',
+    dotActStroke: '#002EA5',
+    dotActHalo: '#A6F5D9',
+    donut: ['#002EA5', '#19CF9D', '#62E2B9', '#2558D4', '#A6F5D9', '#0B1D4F'],
     skillBranches: {
-      agent: '#246BFF',
-      commerce: '#F59E0B',
-      data: '#16B987',
-      builder: '#EC4899',
+      agent: '#002EA5',
+      commerce: '#0FA87E',
+      data: '#2860D8',
+      builder: '#0D2259',
     },
   };
 }
@@ -1702,7 +1702,7 @@ function applyTheme(theme) {
   $('theme-icon-sun').classList.toggle('hidden', isDark);
   $('theme-icon-moon').classList.toggle('hidden', !isDark);
   $('toggle-dark-mode').checked = isDark;
-  $('theme-color-meta').setAttribute('content', isDark ? '#0A0C0F' : '#246BFF');
+  $('theme-color-meta').setAttribute('content', isDark ? '#0A0C0F' : '#FFFFFF');
   if (state.index) {
     renderTodayView();
     renderStats();
