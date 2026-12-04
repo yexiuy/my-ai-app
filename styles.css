@@ -2001,7 +2001,7 @@ html, body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: calc(100dvh - 196px - var(--safe-top) - var(--safe-bottom));
+  min-height: calc(100dvh - 144px - var(--safe-top) - var(--safe-bottom));
   gap: 14px;
 }
 

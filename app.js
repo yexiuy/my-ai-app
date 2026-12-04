@@ -926,213 +926,94 @@ function renderAiHub() {
   const totalDays = s?.totalDays || 0;
   const latestMonth = (state.index?.days?.[0]?.date || '2026-12-01').slice(5, 7);
   const validDates = getValidDatesSet();
+  const hasHistory = state.aiChat.length > 0;
 
-  const segBarHtml = `
-    <div class="ai-seg-bar" role="tablist">
-      <button type="button" class="ai-seg-btn ${state.aiSubTab === 'chat' ? 'active' : ''}" data-ai-tab="chat">记忆问答</button>
-      <button type="button" class="ai-seg-btn ${state.aiSubTab === 'studio' ? 'active' : ''}" data-ai-tab="studio">复盘与洞察</button>
+  const contactHeaderHtml = `
+    <div class="imsg-header">
+      <img class="imsg-avatar" src="./assets/cats/${latestMonth}.png?v=v2" alt="手记搭档" />
+      <div class="imsg-meta">${totalDays} 天记忆${hasHistory ? ' · <button type="button" class="imsg-clear-link" id="ai-clear-chat">清空</button>' : ''}</div>
     </div>
   `;
 
-  let bodyHtml = '';
-
-  if (state.aiSubTab === 'chat') {
-    const hasHistory = state.aiChat.length > 0;
-
-    const contactHeaderHtml = `
-      <div class="imsg-header">
-        <img class="imsg-avatar" src="./assets/cats/${latestMonth}.png?v=v2" alt="手记搭档" />
-        <div class="imsg-meta">${totalDays} 天记忆${hasHistory ? ' · <button type="button" class="imsg-clear-link" id="ai-clear-chat">清空</button>' : ''}</div>
-      </div>
-    `;
-
-    const threadHtml = hasHistory
-      ? `<div class="imsg-thread" id="ai-chat-thread">
-          ${state.aiChat
-            .map(
-              (m, idx) => `
-              <div class="imsg-row ${m.role}">
-                <div class="imsg-bubble" id="ai-msg-bubble-${idx}">
-                  ${m.role === 'assistant' ? renderAiMarkdown(m.content || '…', validDates) : escapeHtml(m.content)}
-                </div>
-              </div>
-            `
-            )
-            .join('')}
-        </div>`
-      : `<div class="imsg-thread" id="ai-chat-thread">
-          <div class="imsg-row assistant">
-            <div class="imsg-bubble">想翻哪天的记忆，直接问我就好。</div>
-          </div>
-        </div>`;
-
-    const quickChipsHtml = !hasHistory
-      ? `<div class="imsg-quick-row">
-          ${AI_QUICK_CHIPS.map(
-            (c) => `<button type="button" class="imsg-quick-pill" data-quick-q="${escapeHtml(c.query)}">${escapeHtml(c.label)}</button>`
-          ).join('')}
-        </div>`
-      : '';
-
-    bodyHtml = `
-      <div class="imsg-shell">
-        <div class="imsg-stage">
-          ${contactHeaderHtml}
-          ${threadHtml}
-        </div>
-        <div class="imsg-dock">
-          ${quickChipsHtml}
-          <div class="imsg-composer">
-            <textarea id="ai-chat-input" rows="1" placeholder="发消息…"></textarea>
-            <button type="button" class="imsg-send-btn ${state.aiBusy ? 'stop' : ''}" id="ai-send-btn" aria-label="${state.aiBusy ? '停止' : '发送'}">
-              ${
-                state.aiBusy
-                  ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`
-                  : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>`
-              }
-            </button>
-          </div>
-        </div>
-      </div>
-    `;
-  } else {
-    // Studio Sub-tab: Monthly Letter (2A) + Work Review (2B) + Growth & Rhythm Insight (4)
-    const months = getMonthBooks().map((b) => ({ ym: b.ym, label: `${Number(b.month)}月 (${b.days.length}天)` }));
-    const scopes = [{ ym: 'all', label: `全部 ${totalDays} 天` }, ...months];
-    const reportKey = `${state.aiReportMode}_${state.aiScopeYm}`;
-    const savedReports = getSavedReports();
-    const curReport = state.aiStreamingReport?.key === reportKey ? state.aiStreamingReport : savedReports[reportKey];
-
-    const modeMeta = {
-      letter: { title: '💌 月度手记来信', desc: '小猫搭档为你写一封温暖走心的回顾信' },
-      work: { title: '📋 职场复盘总结', desc: '按业务与交付提炼，一键复制用于周/月报述职' },
-      insight: { title: '🧭 成长轨迹与精力洞察', desc: '透视技能进化曲线、心流节奏与三模型协作画像' },
-    }[state.aiReportMode];
-
-    const scopeName =
-      state.aiScopeYm === 'all'
-        ? `全部 ${totalDays} 天`
-        : `${state.aiScopeYm.slice(0, 4)}年${Number(state.aiScopeYm.slice(5, 7))}月`;
-
-    bodyHtml = `
-      <div class="ai-scope-strip" id="ai-scope-strip">
-        ${scopes
+  const threadHtml = hasHistory
+    ? `<div class="imsg-thread" id="ai-chat-thread">
+        ${state.aiChat
           .map(
-            (sc) => `<button type="button" class="ai-scope-pill ${state.aiScopeYm === sc.ym ? 'active' : ''}" data-scope="${escapeHtml(sc.ym)}">${escapeHtml(sc.label)}</button>`
+            (m, idx) => `
+            <div class="imsg-row ${m.role}">
+              <div class="imsg-bubble" id="ai-msg-bubble-${idx}">
+                ${m.role === 'assistant' ? renderAiMarkdown(m.content || '…', validDates) : escapeHtml(m.content)}
+              </div>
+            </div>
+          `
           )
           .join('')}
-      </div>
-
-      <div class="ai-studio-grid">
-        <button type="button" class="ai-studio-card letter ${state.aiReportMode === 'letter' ? 'active' : ''}" data-report-mode="letter">
-          <span class="ai-studio-emoji">💌</span>
-          <span class="ai-studio-name">月度来信</span>
-          <span class="ai-studio-sub">小猫温暖回望</span>
-        </button>
-        <button type="button" class="ai-studio-card work ${state.aiReportMode === 'work' ? 'active' : ''}" data-report-mode="work">
-          <span class="ai-studio-emoji">📋</span>
-          <span class="ai-studio-name">职场复盘</span>
-          <span class="ai-studio-sub">述职 / 月报素材</span>
-        </button>
-        <button type="button" class="ai-studio-card insight ${state.aiReportMode === 'insight' ? 'active' : ''}" data-report-mode="insight">
-          <span class="ai-studio-emoji">🧭</span>
-          <span class="ai-studio-name">成长洞察</span>
-          <span class="ai-studio-sub">技能与精力模式</span>
-        </button>
-      </div>
-
-      <div class="ai-report-card">
-        <div class="ai-report-head">
-          <div>
-            <div class="ai-report-title">${modeMeta.title} · ${escapeHtml(scopeName)}</div>
-          </div>
-          <div class="ai-report-actions">
-            ${curReport?.text ? `<button type="button" class="ai-mini-btn" id="ai-report-copy">复制</button>` : ''}
-            <button type="button" class="ai-mini-btn primary" id="ai-report-gen" ${state.aiBusy ? 'disabled' : ''}>
-              ${state.aiBusy ? '生成中…' : curReport?.text ? '重新生成' : '立即生成'}
-            </button>
-          </div>
+      </div>`
+    : `<div class="imsg-thread" id="ai-chat-thread">
+        <div class="imsg-row assistant">
+          <div class="imsg-bubble">想翻哪天的记忆，直接问我就好。</div>
         </div>
-        <div class="ai-report-body" id="ai-report-body">
-          ${
-            curReport?.text
-              ? renderAiMarkdown(curReport.text, validDates)
-              : `<div style="text-align:center;padding:24px 8px;color:var(--ink-secondary);font-size:13px">
-                  <p style="margin:0 0 12px">${modeMeta.desc}</p>
-                  <button type="button" class="ai-setup-btn" id="ai-report-gen-hero">✨ 生成「${escapeHtml(scopeName)}」${modeMeta.title.slice(2)}</button>
-                </div>`
-          }
+      </div>`;
+
+  const quickChipsHtml = !hasHistory
+    ? `<div class="imsg-quick-row">
+        ${AI_QUICK_CHIPS.map(
+          (c) => `<button type="button" class="imsg-quick-pill" data-quick-q="${escapeHtml(c.query)}">${escapeHtml(c.label)}</button>`
+        ).join('')}
+      </div>`
+    : '';
+
+  canvas.innerHTML = `
+    <div class="imsg-shell">
+      <div class="imsg-stage">
+        ${contactHeaderHtml}
+        ${threadHtml}
+      </div>
+      <div class="imsg-dock">
+        ${quickChipsHtml}
+        <div class="imsg-composer">
+          <textarea id="ai-chat-input" rows="1" placeholder="发消息…"></textarea>
+          <button type="button" class="imsg-send-btn ${state.aiBusy ? 'stop' : ''}" id="ai-send-btn" aria-label="${state.aiBusy ? '停止' : '发送'}">
+            ${
+              state.aiBusy
+                ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`
+                : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>`
+            }
+          </button>
         </div>
       </div>
-    `;
-  }
+    </div>
+  `;
 
-  canvas.innerHTML = segBarHtml + bodyHtml;
-
-  // Bind common handlers
-  canvas.querySelectorAll('.ai-seg-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.aiSubTab = btn.dataset.aiTab;
-      renderAiHub();
-    });
-  });
   bindAiDateJumpChips(canvas);
 
-  if (state.aiSubTab === 'chat') {
-    $('ai-clear-chat')?.addEventListener('click', () => {
-      state.aiChat = [];
-      saveChat([]);
-      renderAiHub();
-      showToast('已清空对话');
-    });
-    canvas.querySelectorAll('.imsg-quick-pill').forEach((btn) => {
-      btn.addEventListener('click', () => sendAiChatMessage(btn.dataset.quickQ));
-    });
-    const input = $('ai-chat-input');
-    input?.addEventListener('input', () => {
-      input.style.height = 'auto';
-      input.style.height = `${Math.min(100, input.scrollHeight)}px`;
-    });
-    input?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        sendAiChatMessage(input.value);
-      }
-    });
-    $('ai-send-btn')?.addEventListener('click', () => {
-      if (state.aiBusy && state.aiAbort) {
-        state.aiAbort.abort();
-        return;
-      }
-      sendAiChatMessage(input?.value || '');
-    });
-  } else {
-    canvas.querySelectorAll('.ai-scope-pill').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.aiScopeYm = btn.dataset.scope;
-        renderAiHub();
-      });
-    });
-    canvas.querySelectorAll('.ai-studio-card').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.aiReportMode = btn.dataset.reportMode;
-        renderAiHub();
-      });
-    });
-    $('ai-report-gen')?.addEventListener('click', () => runSpecialReport());
-    $('ai-report-gen-hero')?.addEventListener('click', () => runSpecialReport());
-    $('ai-report-copy')?.addEventListener('click', async () => {
-      const key = `${state.aiReportMode}_${state.aiScopeYm}`;
-      const txt = getSavedReports()[key]?.text || state.aiStreamingReport?.text || '';
-      if (!txt) return;
-      try {
-        await navigator.clipboard.writeText(txt);
-        showToast('已复制到剪贴板');
-      } catch {
-        showToast('复制失败，请长按正文复制');
-      }
-    });
-  }
+  $('ai-clear-chat')?.addEventListener('click', () => {
+    state.aiChat = [];
+    saveChat([]);
+    renderAiHub();
+    showToast('已清空对话');
+  });
+  canvas.querySelectorAll('.imsg-quick-pill').forEach((btn) => {
+    btn.addEventListener('click', () => sendAiChatMessage(btn.dataset.quickQ));
+  });
+  const input = $('ai-chat-input');
+  input?.addEventListener('input', () => {
+    input.style.height = 'auto';
+    input.style.height = `${Math.min(100, input.scrollHeight)}px`;
+  });
+  input?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendAiChatMessage(input.value);
+    }
+  });
+  $('ai-send-btn')?.addEventListener('click', () => {
+    if (state.aiBusy && state.aiAbort) {
+      state.aiAbort.abort();
+      return;
+    }
+    sendAiChatMessage(input?.value || '');
+  });
 }
 
 async function sendAiChatMessage(rawText) {

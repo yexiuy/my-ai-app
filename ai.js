@@ -90,7 +90,7 @@ export function getSavedChat() {
 }
 
 export function saveChat(messages) {
-  localStorage.setItem(AI_STORAGE.CHAT, JSON.stringify(messages.slice(-24)));
+  localStorage.setItem(AI_STORAGE.CHAT, JSON.stringify(messages.slice(-200)));
 }
 
 export function getSavedReports() {
