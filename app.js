@@ -249,29 +249,214 @@ async function loadIndex({ forceRemote = false } = {}) {
   }
 }
 
-async function loadDayEntry(dateStr) {
-  if (state.dayCache.has(dateStr)) return state.dayCache.get(dateStr);
+/* ===========================
+   LOCAL INDEXEDDB CACHE (SQLite-like Persistent Store)
+   =========================== */
+const IDB_NAME = 'my-ai-diary-idb';
+const IDB_STORE = 'days';
+let idbPromise = null;
+
+function openDiaryDb() {
+  if (idbPromise) return idbPromise;
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  idbPromise = new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE, { keyPath: 'date' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+  return idbPromise;
+}
+
+const diaryDb = {
+  async get(dateStr) {
+    const db = await openDiaryDb();
+    if (!db) return null;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(dateStr);
+        req.onsuccess = () => resolve(req.result?.data || null);
+        req.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
+  },
+  async put(dateStr, data) {
+    const db = await openDiaryDb();
+    if (!db) return;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put({ date: dateStr, data, cachedAt: Date.now() });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      } catch {
+        resolve();
+      }
+    });
+  },
+  async getAllKeys() {
+    const db = await openDiaryDb();
+    if (!db) return new Set();
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).getAllKeys();
+        req.onsuccess = () => resolve(new Set(req.result || []));
+        req.onerror = () => resolve(new Set());
+      } catch {
+        resolve(new Set());
+      }
+    });
+  },
+  async clear() {
+    const db = await openDiaryDb();
+    if (!db) return;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      } catch {
+        resolve();
+      }
+    });
+  },
+};
+
+const pendingDayFetches = new Map();
+let todayRenderSeq = 0;
+
+async function loadDayEntry(dateStr, { forceRemote = false } = {}) {
+  if (!forceRemote && state.dayCache.has(dateStr)) {
+    return state.dayCache.get(dateStr);
+  }
+
+  // 1. Fast local IndexedDB read (~0.3ms, zero network wait!)
+  if (!forceRemote) {
+    const fromIdb = await diaryDb.get(dateStr);
+    if (fromIdb) {
+      state.dayCache.set(dateStr, fromIdb);
+      return fromIdb;
+    }
+    // Migrate legacy localStorage entry if present
+    const legacyRaw = localStorage.getItem(STORAGE_KEYS.DAY_PREFIX + dateStr);
+    if (legacyRaw) {
+      try {
+        const parsed = JSON.parse(legacyRaw);
+        state.dayCache.set(dateStr, parsed);
+        diaryDb.put(dateStr, parsed);
+        return parsed;
+      } catch {
+        // ignore corrupt cache
+      }
+    }
+  }
+
+  // 2. Deduplicate concurrent fetches for the same date
+  if (!forceRemote && pendingDayFetches.has(dateStr)) {
+    return pendingDayFetches.get(dateStr);
+  }
+
   const meta = state.index?.days?.find((d) => d.date === dateStr);
   const relPath = meta?.path || `data/${dateStr.slice(0, 4)}/${dateStr.slice(5, 7)}/${dateStr}.json`;
   const cfg = getGithubConfig();
-  const cachedRaw = localStorage.getItem(STORAGE_KEYS.DAY_PREFIX + dateStr);
 
-  try {
-    const data =
-      state.mode === 'github' && cfg.token
-        ? await fetchFromGithub(relPath, cfg)
-        : await fetchLocalJson(relPath);
-    state.dayCache.set(dateStr, data);
-    localStorage.setItem(STORAGE_KEYS.DAY_PREFIX + dateStr, JSON.stringify(data));
-    return data;
-  } catch (err) {
-    if (cachedRaw) {
-      const parsed = JSON.parse(cachedRaw);
-      state.dayCache.set(dateStr, parsed);
-      return parsed;
+  const fetchPromise = (async () => {
+    try {
+      const data =
+        state.mode === 'github' && cfg.token
+          ? await fetchFromGithub(relPath, cfg)
+          : await fetchLocalJson(relPath);
+      state.dayCache.set(dateStr, data);
+      diaryDb.put(dateStr, data);
+      return data;
+    } catch (err) {
+      const fallback = (await diaryDb.get(dateStr)) || (() => {
+        const raw = localStorage.getItem(STORAGE_KEYS.DAY_PREFIX + dateStr);
+        return raw ? JSON.parse(raw) : null;
+      })();
+      if (fallback) {
+        state.dayCache.set(dateStr, fallback);
+        return fallback;
+      }
+      throw err;
+    } finally {
+      pendingDayFetches.delete(dateStr);
     }
-    throw err;
+  })();
+
+  pendingDayFetches.set(dateStr, fetchPromise);
+  return fetchPromise;
+}
+
+// Gentle background prefetcher so switching dates feels 0ms instant
+let prefetchRunning = false;
+const prefetchQueue = [];
+const prefetchQueuedSet = new Set();
+
+function enqueuePrefetch(dates) {
+  for (const dt of dates) {
+    if (!dt || state.dayCache.has(dt) || prefetchQueuedSet.has(dt)) continue;
+    prefetchQueuedSet.add(dt);
+    prefetchQueue.push(dt);
   }
+  if (!prefetchRunning) runPrefetchQueue();
+}
+
+async function runPrefetchQueue() {
+  if (prefetchRunning) return;
+  prefetchRunning = true;
+  try {
+    const cachedKeys = await diaryDb.getAllKeys();
+    const workers = [0, 1].map(async () => {
+      while (prefetchQueue.length) {
+        const dt = prefetchQueue.shift();
+        prefetchQueuedSet.delete(dt);
+        if (!dt || state.dayCache.has(dt)) continue;
+        if (cachedKeys.has(dt)) {
+          // Warm memory cache quietly from IndexedDB without network
+          const cached = await diaryDb.get(dt);
+          if (cached) state.dayCache.set(dt, cached);
+          continue;
+        }
+        try {
+          await loadDayEntry(dt);
+          cachedKeys.add(dt);
+        } catch {
+          // Silent background failure
+        }
+      }
+    });
+    await Promise.all(workers);
+  } finally {
+    prefetchRunning = false;
+  }
+}
+
+function prefetchAroundDate(dateStr, radius = 4) {
+  const days = state.index?.days || [];
+  if (!days.length) return;
+  const idx = days.findIndex((d) => d.date === dateStr);
+  if (idx < 0) return;
+  const targets = [];
+  for (let offset = 1; offset <= radius; offset++) {
+    if (days[idx - offset]) targets.push(days[idx - offset].date);
+    if (days[idx + offset]) targets.push(days[idx + offset].date);
+  }
+  enqueuePrefetch(targets);
 }
 
 async function onIndexLoaded() {
@@ -287,10 +472,23 @@ async function onIndexLoaded() {
   }
 
   updateTopbar();
+  if (history.state?.app === 'my-ai-diary' && !history.state.isExitSentinel && !history.state.date) {
+    try {
+      history.replaceState(getNavSnapshot(), '');
+    } catch {
+      // ignore
+    }
+  }
   await renderTodayView();
   renderBookshelfArea();
   renderAiHub();
   renderStats();
+
+  // Quietly pre-warm the latest 14 days into IndexedDB so date switching is instant!
+  if (days.length) {
+    const recent14 = days.slice(0, 14).map((d) => d.date);
+    setTimeout(() => enqueuePrefetch(recent14), 250);
+  }
 }
 
 function renderUnconfigured() {
@@ -661,18 +859,33 @@ function bindMyNoteEvents(dateStr) {
   });
 }
 
-async function renderTodayView() {
+async function renderTodayView({ forceRemote = false } = {}) {
   const days = state.index?.days || [];
   if (!days.length || !state.currentDate) return;
 
+  const targetDate = state.currentDate;
+  const reqId = ++todayRenderSeq;
   updateTopbar();
 
   const canvas = $('today-canvas');
-  canvas.innerHTML = `${renderDateStripHtml()}<div class="empty-card">正在加载 ${escapeHtml(formatShortDate(state.currentDate))}…</div>`;
-  bindDateStripEvents();
+  // Avoid "正在加载..." flash whenever memory or IndexedDB already has this day!
+  let entry = !forceRemote && state.dayCache.has(targetDate) ? state.dayCache.get(targetDate) : null;
+  if (!entry && !forceRemote) {
+    entry = await diaryDb.get(targetDate);
+    if (entry) state.dayCache.set(targetDate, entry);
+  }
+  if (reqId !== todayRenderSeq) return;
+
+  if (!entry) {
+    canvas.innerHTML = `${renderDateStripHtml()}<div class="empty-card">正在加载 ${escapeHtml(formatShortDate(targetDate))}…</div>`;
+    bindDateStripEvents();
+  }
 
   try {
-    const entry = await loadDayEntry(state.currentDate);
+    if (!entry) {
+      entry = await loadDayEntry(targetDate, { forceRemote });
+    }
+    if (reqId !== todayRenderSeq) return;
     const st = entry.stats || {};
     const tok = formatTokens(st.totalTokens);
     const events = entry.events || [];
@@ -792,7 +1005,11 @@ async function renderTodayView() {
     canvas.querySelectorAll('.topic-row[data-expandable="1"]').forEach((row) => {
       row.addEventListener('click', () => row.classList.toggle('expanded'));
     });
+
+    // Silently pre-warm neighboring days around currently viewed date
+    prefetchAroundDate(entry.date, 4);
   } catch (err) {
+    if (reqId !== todayRenderSeq) return;
     canvas.innerHTML = `${renderDateStripHtml()}<div class="empty-card">读取失败：${escapeHtml(err.message)}</div>`;
     bindDateStripEvents();
   }
@@ -806,12 +1023,14 @@ function bindDateStripEvents() {
   });
 }
 
-async function openDay(dateStr) {
+async function openDay(dateStr, { recordHistory = true } = {}) {
+  const changed = state.currentDate !== dateStr || state.activeView !== 'feed';
   state.currentDate = dateStr;
   state.selectedCalDate = dateStr;
   state.calYear = Number(dateStr.slice(0, 4));
   state.calMonth = Number(dateStr.slice(5, 7)) - 1;
-  switchView('feed');
+  switchView('feed', { recordHistory: false });
+  if (recordHistory && changed) pushNavState();
   await renderTodayView();
 }
 
@@ -928,6 +1147,7 @@ function renderBookshelfGrid() {
   shelfEl.querySelectorAll('.book-slot').forEach((slot) => {
     slot.addEventListener('click', () => {
       state.openBookYm = slot.dataset.ym;
+      pushNavState();
       renderBookshelfArea();
       window.scrollTo({ top: 0 });
     });
@@ -1682,7 +1902,89 @@ function renderStats() {
   bindSkillTreeEvents();
 }
 
-function switchView(viewName) {
+/* ===========================
+   IN-APP HISTORY STACK (Swipe-Back Returns to Previous View Instead of Exiting PWA)
+   =========================== */
+let lastExitWarnAt = 0;
+
+function getNavSnapshot() {
+  return {
+    app: 'my-ai-diary',
+    view: state.activeView,
+    date: state.currentDate,
+    bookYm: state.openBookYm,
+  };
+}
+
+function isSameNavSnapshot(a, b) {
+  return (
+    a &&
+    b &&
+    a.app === 'my-ai-diary' &&
+    a.view === b.view &&
+    a.date === b.date &&
+    (a.bookYm || null) === (b.bookYm || null)
+  );
+}
+
+function pushNavState() {
+  try {
+    const snap = getNavSnapshot();
+    if (isSameNavSnapshot(history.state, snap)) return;
+    history.pushState(snap, '');
+  } catch {
+    // ignore history errors
+  }
+}
+
+function initHistoryNavigation() {
+  try {
+    // Base sentinel prevents accidental single-swipe exit from the root page
+    history.replaceState({ app: 'my-ai-diary', isExitSentinel: true }, '');
+    history.pushState(getNavSnapshot(), '');
+  } catch {
+    // ignore
+  }
+
+  window.addEventListener('popstate', async (e) => {
+    const st = e.state;
+    // Reached the exit sentinel -> ask for a second swipe within 2.2s to exit
+    if (!st || st.isExitSentinel) {
+      const now = Date.now();
+      if (now - lastExitWarnAt < 2200) {
+        return; // Allow intentional double-swipe to exit
+      }
+      lastExitWarnAt = now;
+      try {
+        history.pushState(getNavSnapshot(), '');
+      } catch {
+        // ignore
+      }
+      showToast('再滑一次退出应用');
+      return;
+    }
+
+    if (st.app === 'my-ai-diary') {
+      const targetView = st.view || 'feed';
+      const targetDate = st.date || state.currentDate;
+      const dateChanged = targetDate && targetDate !== state.currentDate;
+      state.openBookYm = st.bookYm || null;
+      if (targetDate) {
+        state.currentDate = targetDate;
+        state.selectedCalDate = targetDate;
+        state.calYear = Number(targetDate.slice(0, 4));
+        state.calMonth = Number(targetDate.slice(5, 7)) - 1;
+      }
+      switchView(targetView, { recordHistory: false });
+      if (targetView === 'feed' && (dateChanged || !$('today-canvas')?.querySelector('.hero-card'))) {
+        await renderTodayView();
+      }
+    }
+  });
+}
+
+function switchView(viewName, { recordHistory = true } = {}) {
+  const prevView = state.activeView;
   state.activeView = viewName;
   document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
   $(`view-${viewName}`)?.classList.add('active');
@@ -1696,6 +1998,9 @@ function switchView(viewName) {
     renderAiHub();
   } else {
     updateTopbar();
+  }
+  if (recordHistory && prevView !== viewName) {
+    pushNavState();
   }
   window.scrollTo({ top: 0 });
 }
@@ -1720,6 +2025,7 @@ function initEvents() {
       // Tapping 书架 tab while inside an opened book returns to bookshelf
       if (btn.dataset.view === 'calendar' && state.activeView === 'calendar' && state.openBookYm) {
         state.openBookYm = null;
+        pushNavState();
         renderBookshelfArea();
         return;
       }
@@ -1728,6 +2034,10 @@ function initEvents() {
   });
 
   $('btn-shelf-back').addEventListener('click', () => {
+    if (history.state?.bookYm) {
+      history.back();
+      return;
+    }
     state.openBookYm = null;
     renderBookshelfArea();
     window.scrollTo({ top: 0 });
@@ -1765,9 +2075,10 @@ function initEvents() {
     applyTheme(e.target.checked ? 'dark' : 'light');
   });
 
-  $('btn-refresh').addEventListener('click', () => {
-    state.dayCache.clear();
-    loadIndex({ forceRemote: true });
+  $('btn-refresh').addEventListener('click', async () => {
+    if (state.currentDate) state.dayCache.delete(state.currentDate);
+    await loadIndex({ forceRemote: true });
+    if (state.currentDate) await renderTodayView({ forceRemote: true });
   });
 
   const cfg = getGithubConfig();
@@ -1793,14 +2104,15 @@ function initEvents() {
           : '同步失败，请检查仓库名和只读 Token。';
   });
 
-  $('btn-clear-cache').addEventListener('click', () => {
+  $('btn-clear-cache').addEventListener('click', async () => {
     Object.keys(localStorage).forEach((k) => {
       if (k === STORAGE_KEYS.INDEX || k.startsWith(STORAGE_KEYS.DAY_PREFIX)) {
         localStorage.removeItem(k);
       }
     });
     state.dayCache.clear();
-    showToast('已清除本地缓存');
+    await diaryDb.clear();
+    showToast('已清除本地数据库缓存');
   });
 
   // AI BYOK Settings
@@ -1883,4 +2195,5 @@ function initEvents() {
 }
 
 initEvents();
+initHistoryNavigation();
 loadIndex();
