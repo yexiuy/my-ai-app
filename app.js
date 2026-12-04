@@ -796,15 +796,15 @@ function renderBookshelfGrid() {
     .map(
       (b) => `
       <article class="book-slot" data-ym="${escapeHtml(b.ym)}" role="button" tabindex="0">
-        <div class="book-cover" style="--book-c1:${b.meta.c1};--book-spine:${b.meta.spine};--book-ribbon:${b.meta.ribbon};--book-ink:${b.meta.ink}">
+        <div class="book-cover" style="--book-c1:${b.meta.c1};--book-spine:${b.meta.spine};--book-ink:${b.meta.ink}">
           <span class="book-spine" aria-hidden="true"></span>
-          <span class="book-band" aria-hidden="true"></span>
-          <span class="book-ribbon" aria-hidden="true"></span>
-          <span class="book-top-spark">${b.meta.en} ✦</span>
           <div class="book-cat-wrap">
             <img class="book-cat-img" src="./assets/cats/${b.month}.png?v=v2" alt="${b.meta.cn}小猫" loading="lazy" />
           </div>
-          <span class="book-month-foot">${b.year} · ${b.month}</span>
+          <div class="book-meta">
+            <span class="book-month-cn">${Number(b.month)}月</span>
+            <span class="book-month-en">${b.meta.en}</span>
+          </div>
         </div>
       </article>
     `

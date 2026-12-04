@@ -829,20 +829,19 @@ html, body {
 
 .books-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 16px;
-  padding: 2px 2px 8px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  padding: 2px 0 8px;
 }
 
-/* Cute Plush Pastel Notebook Matched to Hand-Drawn Cat Logos */
+/* Apple / MUJI Minimalist 3-Column Hardcover Monthly Books */
 .book-slot {
   cursor: pointer;
-  padding-bottom: 10px;
-  transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  transition: transform 0.18s ease;
 }
 
 .book-slot:hover {
-  transform: translateY(-4px) rotate(-0.6deg);
+  transform: translateY(-2px);
 }
 
 .book-slot:active {
@@ -851,95 +850,55 @@ html, body {
 
 .book-cover {
   width: 100%;
-  aspect-ratio: 3 / 3.65;
-  border-radius: 10px 22px 22px 10px;
+  aspect-ratio: 3 / 4;
+  border-radius: 4px 13px 13px 4px;
   position: relative;
-  overflow: visible;
-  padding: 15px 16px 14px 28px;
+  overflow: hidden;
+  padding: 14px 10px 11px 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  background-color: var(--book-c1, #FEF5DF);
-  background-image: radial-gradient(var(--book-dot, rgba(160, 130, 96, 0.14)) 1.4px, transparent 1.4px);
-  background-size: 14px 14px;
-  border: 2px solid var(--book-border, rgba(112, 86, 68, 0.15));
-  color: var(--book-ink, #5B4638);
+  background: var(--book-c1, #F4F6FA);
+  border: 0.5px solid rgba(15, 23, 42, 0.06);
+  color: var(--book-ink, #334155);
   box-shadow:
-    3px 4px 0 #FFFDF9,
-    4.5px 5.5px 0 var(--book-border, rgba(112, 86, 68, 0.14)),
-    0 12px 24px rgba(91, 70, 56, 0.085);
+    0 6px 16px rgba(15, 23, 42, 0.055),
+    0 1px 2px rgba(15, 23, 42, 0.03);
 }
 
 [data-theme="dark"] .book-cover {
-  border-color: rgba(255, 245, 235, 0.14);
-  box-shadow:
-    3px 4px 0 #262B36,
-    4.5px 5.5px 0 rgba(0, 0, 0, 0.35),
-    0 12px 24px rgba(0, 0, 0, 0.42);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.38);
 }
 
-/* Contrasting Cute Cloth Spine on Left */
+/* Subtle Architectural Hardcover Spine Crease */
 .book-spine {
-  position: absolute;
-  top: -1px;
-  bottom: -1px;
-  left: -1px;
-  width: 20px;
-  border-radius: 9px 0 0 9px;
-  background: var(--book-spine, #F3D59B);
-  border-right: 1.5px dashed rgba(91, 70, 56, 0.22);
-  pointer-events: none;
-}
-
-/* Cute Elastic Notebook Band on Right */
-.book-band {
   position: absolute;
   top: 0;
   bottom: 0;
-  right: 13px;
-  width: 6px;
-  background: var(--book-spine, #F3D59B);
-  opacity: 0.42;
+  left: 0;
+  width: 9px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--book-spine, #CBD5E1) 65%, transparent) 0%,
+    rgba(255, 255, 255, 0.35) 68%,
+    rgba(15, 23, 42, 0.06) 100%
+  );
   pointer-events: none;
 }
 
-/* Little Ribbon Bookmark Peeking from Bottom */
-.book-ribbon {
-  position: absolute;
-  bottom: -10px;
-  right: 26px;
-  width: 14px;
-  height: 15px;
-  background: var(--book-ribbon, #E87A70);
-  border-radius: 0 0 2px 2px;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
-  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.1);
-  pointer-events: none;
-}
-
-.book-top-spark {
-  align-self: flex-end;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  color: var(--book-ink, #5B4638);
-  opacity: 0.6;
-  position: relative;
-  z-index: 1;
-}
-
-/* Die-cut Vinyl Cat Sticker Circle in Center */
+/* Clean Minimalist Medallion for 3D Porcelain Cat */
 .book-cat-wrap {
-  width: 74%;
+  width: 72%;
   aspect-ratio: 1;
   border-radius: 50%;
   background: #FFFFFF;
-  padding: 5px;
-  border: 2px dashed var(--book-border, rgba(112, 86, 68, 0.22));
-  box-shadow: 0 6px 16px rgba(91, 70, 56, 0.10);
+  padding: 3px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.065);
   display: grid;
   place-items: center;
+  margin-top: 4px;
   position: relative;
   z-index: 1;
 }
@@ -952,18 +911,29 @@ html, body {
   display: block;
 }
 
-.book-month-foot {
-  padding: 3px 12px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.86);
-  border: 1px solid var(--book-border, rgba(112, 86, 68, 0.14));
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--book-ink, #5B4638);
-  letter-spacing: 0.04em;
-  font-variant-numeric: tabular-nums;
+.book-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
   position: relative;
   z-index: 1;
+}
+
+.book-month-cn {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--book-ink, #334155);
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+}
+
+.book-month-en {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--book-ink, #334155);
+  opacity: 0.48;
 }
 
 /* Opened Month Book Interior View */
