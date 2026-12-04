@@ -411,14 +411,15 @@ function getThemeCharts() {
       dotActHalo: '#FFCC43',
       donut: ['#5BE4AC', '#61BFF3', '#FFCC43', '#A4B1C4', '#2EC98C', '#38A2E0'],
       skillBranches: {
-        agent: '#61BFF3',
-        commerce: '#FFCC43',
-        data: '#5BE4AC',
-        builder: '#A8B6C8',
+        agent: { color: '#02FFFE', text: '#02FFFE', onSolid: '#00081E' },
+        commerce: { color: '#F30606', text: '#FF5252', onSolid: '#FFFFFF' },
+        data: { color: '#AE6ECE', text: '#CC92E8', onSolid: '#00081E' },
+        builder: { color: '#5E8BFF', text: '#86AAFF', onSolid: '#00081E' },
       },
     };
   }
   // Light Mode: Pure White Canvas + Klein Blue #002EA5 x Vivid Emerald #19CF9D x Ice Mint #A6F5D9
+  // Skill Tree Light Mode: P1 Cyber Violet/Periwinkle/Aqua/Cyan (#4925F5 / #7589D6 / #1AFAE5 / #3FCFFA)
   return {
     waveStroke: '#19CF9D',
     waveFill: '#19CF9D',
@@ -437,10 +438,10 @@ function getThemeCharts() {
     dotActHalo: '#A6F5D9',
     donut: ['#002EA5', '#19CF9D', '#62E2B9', '#2558D4', '#A6F5D9', '#0B1D4F'],
     skillBranches: {
-      agent: '#002EA5',
-      commerce: '#0FA87E',
-      data: '#2860D8',
-      builder: '#0D2259',
+      agent: { color: '#4925F5', text: '#4925F5', onSolid: '#FFFFFF' },
+      commerce: { color: '#7589D6', text: '#556AC0', onSolid: '#FFFFFF' },
+      data: { color: '#1AFAE5', text: '#059B8C', onSolid: '#05293A' },
+      builder: { color: '#3FCFFA', text: '#0B8DC2', onSolid: '#05293A' },
     },
   };
 }
@@ -1426,12 +1427,15 @@ function renderStats() {
 
   // Interactive Skill Tree (replaces Highlights wall)
   const skillTree = s.skillTree || { unlockedCount: 0, totalNodes: 0, totalLevel: 0, branches: [] };
-  const branchColorOf = (b) => tc.skillBranches[b.id] || b.color || '#316AFD';
+  const branchSpecOf = (b) =>
+    tc.skillBranches[b.id] || { color: b.color || '#4925F5', text: b.color || '#4925F5', onSolid: '#FFFFFF' };
+  const branchStyleOf = (spec) =>
+    `--sk-color:${spec.color};--sk-text:${spec.text};--sk-on-solid:${spec.onSolid}`;
   const allSkillNodes = [];
   for (const b of skillTree.branches || []) {
-    const bCol = branchColorOf(b);
+    const spec = branchSpecOf(b);
     for (const n of b.nodes || []) {
-      allSkillNodes.push({ ...n, branchName: b.fullName || b.name, branchColor: bCol });
+      allSkillNodes.push({ ...n, branchName: b.fullName || b.name, branchSpec: spec });
     }
   }
   let selectedSkillId =
@@ -1452,7 +1456,7 @@ function renderStats() {
       )
       .join('');
     return `
-      <div class="sk-inspector" style="--sk-color:${n.branchColor}">
+      <div class="sk-inspector" style="${branchStyleOf(n.branchSpec)}">
         <div class="sk-ins-top">
           <div class="sk-ins-title-wrap">
             <span class="sk-ins-icon">${escapeHtml(n.icon || '✦')}</span>
@@ -1483,17 +1487,18 @@ function renderStats() {
         ${branches
           .map((b, i) => {
             const tx = 40 + i * 80;
-            const bCol = branchColorOf(b);
-            return `<path d="M 160 2 C 160 18, ${tx} 14, ${tx} 34" fill="none" stroke="${bCol}" stroke-width="2" stroke-opacity="0.54" stroke-linecap="round"/>`;
+            const spec = branchSpecOf(b);
+            return `<path d="M 160 2 C 160 18, ${tx} 14, ${tx} 34" fill="none" stroke="${spec.color}" stroke-width="2.2" stroke-opacity="0.72" stroke-linecap="round"/>`;
           })
           .join('')}
-        <circle cx="160" cy="3" r="3" fill="var(--ink)"/>
+        <circle cx="160" cy="3" r="3.2" fill="${isDarkTheme() ? '#02FFFE' : '#4925F5'}"/>
       </svg>
     `;
 
     const colsHtml = branches
       .map((b) => {
-        const bCol = branchColorOf(b);
+        const spec = branchSpecOf(b);
+        const stStyle = branchStyleOf(spec);
         const nodesHtml = (b.nodes || [])
           .map((n, idx) => {
             const isSel = n.id === activeId;
@@ -1501,11 +1506,11 @@ function renderStats() {
             const badgeText = !n.unlocked ? '🔒' : isMax ? 'MAX' : `Lv.${n.level}`;
             const stemHtml =
               idx > 0
-                ? `<div class="sk-stem ${n.unlocked ? 'lit' : 'dim'}" style="--sk-color:${bCol}"></div>`
+                ? `<div class="sk-stem ${n.unlocked ? 'lit' : 'dim'}" style="${stStyle}"></div>`
                 : '';
             return `
               ${stemHtml}
-              <button type="button" class="sk-node ${n.unlocked ? 'unlocked' : 'locked'} ${isMax ? 'max' : ''} ${isSel ? 'selected' : ''}" data-sk-id="${escapeHtml(n.id)}" style="--sk-color:${bCol}">
+              <button type="button" class="sk-node ${n.unlocked ? 'unlocked' : 'locked'} ${isMax ? 'max' : ''} ${isSel ? 'selected' : ''}" data-sk-id="${escapeHtml(n.id)}" style="${stStyle}">
                 <span class="sk-orb">
                   <span class="sk-orb-emoji">${escapeHtml(n.icon || '✦')}</span>
                   <span class="sk-lv-tag ${isMax ? 'max' : ''}">${badgeText}</span>
@@ -1516,7 +1521,7 @@ function renderStats() {
           })
           .join('');
         return `
-          <div class="sk-col" style="--sk-color:${bCol}">
+          <div class="sk-col" style="${stStyle}">
             <div class="sk-col-head">${escapeHtml(b.name)}</div>
             <div class="sk-col-nodes">${nodesHtml}</div>
           </div>
