@@ -415,11 +415,34 @@ async function handlePhotoFilesUpload(dateStr, files, { onDone } = {}) {
   }
 }
 
+function renderUiIcon(name, size = 13) {
+  const base = `class="ui-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"`;
+  if (name === 'camera') {
+    return `<svg ${base}><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3"/></svg>`;
+  }
+  if (name === 'calendar') {
+    return `<svg ${base}><rect width="18" height="18" x="3" y="4" rx="2.5"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>`;
+  }
+  if (name === 'star') {
+    return `<svg class="ui-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+  }
+  if (name === 'pen') {
+    return `<svg ${base}><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
+  }
+  if (name === 'image') {
+    return `<svg ${base}><rect width="18" height="18" x="3" y="3" rx="2.5"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></svg>`;
+  }
+  if (name === 'sparkle') {
+    return `<svg ${base}><path d="M12 3c.7 4.7 4.3 8.3 9 9-4.7.7-8.3 4.3-9 9-.7-4.7-4.3-8.3-9-9 4.7-.7 8.3-4.3 9-9Z"/></svg>`;
+  }
+  return '';
+}
+
 function updateArchiveBadge() {
   const btn = $('btn-open-archive');
   if (!btn) return;
   const union = new Set([...getStarredDatesSet(), ...getNotedDatesSet()]);
-  btn.textContent = union.size ? `★ 收藏与补记 · ${union.size}` : '★ 收藏与补记';
+  btn.innerHTML = `${renderUiIcon('star', 12)}<span>${union.size ? `收藏与补记 · ${union.size}` : '收藏与补记'}</span>`;
 }
 
 function renderStarSvg(filled) {
@@ -1076,31 +1099,31 @@ function getThemeCharts() {
       donut: ['#5BE4AC', '#61BFF3', '#FFCC43', '#A4B1C4', '#2EC98C', '#38A2E0'],
       skillBranches: {
         agent: { color: '#02FFFE', text: '#02FFFE', onSolid: '#00081E' },
-        commerce: { color: '#F30606', text: '#FF5252', onSolid: '#FFFFFF' },
+        commerce: { color: '#FF5C72', text: '#FF8596', onSolid: '#FFFFFF' },
         data: { color: '#AE6ECE', text: '#CC92E8', onSolid: '#00081E' },
         builder: { color: '#5E8BFF', text: '#86AAFF', onSolid: '#00081E' },
       },
     };
   }
-  // Light Mode: Pure White Canvas + Klein Blue #002EA5 x Vivid Emerald #19CF9D x Ice Mint #A6F5D9
+  // Light Mode: Pure White Canvas + Klein Blue #002CB0 x Tiffany Blue #66D4C8 x Aura Yingbai #E3F9FD
   // Skill Tree Light Mode: P1 Cyber Violet/Periwinkle/Aqua/Cyan (#4925F5 / #7589D6 / #1AFAE5 / #3FCFFA)
   return {
-    waveStroke: '#19CF9D',
-    waveFill: '#19CF9D',
-    waveFillOpacity: '0.26',
-    wavePeakFill: '#A6F5D9',
-    wavePeakStroke: '#002EA5',
-    ringStart: '#19CF9D',
-    ringEnd: '#A6F5D9',
-    ringTrack: 'rgba(255,255,255,0.20)',
-    lineStops: ['#002EA5', '#0B7EC2', '#19CF9D'],
-    areaTop: '#19CF9D',
-    areaBot: '#002EA5',
-    dotStroke: '#002EA5',
-    dotActFill: '#19CF9D',
-    dotActStroke: '#002EA5',
-    dotActHalo: '#A6F5D9',
-    donut: ['#002EA5', '#19CF9D', '#62E2B9', '#2558D4', '#A6F5D9', '#0B1D4F'],
+    waveStroke: '#66D4C8',
+    waveFill: '#66D4C8',
+    waveFillOpacity: '0.28',
+    wavePeakFill: '#E3F9FD',
+    wavePeakStroke: '#002CB0',
+    ringStart: '#66D4C8',
+    ringEnd: '#E3F9FD',
+    ringTrack: 'rgba(227,249,253,0.22)',
+    lineStops: ['#002CB0', '#0B7EC2', '#66D4C8'],
+    areaTop: '#66D4C8',
+    areaBot: '#002CB0',
+    dotStroke: '#002CB0',
+    dotActFill: '#66D4C8',
+    dotActStroke: '#002CB0',
+    dotActHalo: '#E3F9FD',
+    donut: ['#002CB0', '#66D4C8', '#3B82C4', '#0B3289', '#9BE5DC', '#1E3A8A'],
     skillBranches: {
       agent: { color: '#4925F5', text: '#4925F5', onSolid: '#FFFFFF' },
       commerce: { color: '#7589D6', text: '#556AC0', onSolid: '#FFFFFF' },
@@ -1254,7 +1277,7 @@ function renderMyNoteBlock(dateStr, isEditing = false, replyStreamingText = null
         ${renderPhotoGridHtml(photos, { editable: true })}
         <div class="my-note-actions">
           <div class="note-photo-add-btn ${photos.length >= 4 ? 'disabled' : ''}" id="note-photo-add">
-            <span>📷 配图${photos.length ? ` (${photos.length}/4)` : ''}</span>
+            <span>${renderUiIcon('camera', 13)}配图${photos.length ? ` (${photos.length}/4)` : ''}</span>
             <input type="file" id="note-photo-file" accept="image/*" class="photo-file-overlay" aria-label="选择照片" ${photos.length >= 4 ? 'disabled' : ''} />
           </div>
           <button type="button" class="note-btn-cancel" id="note-cancel">取消</button>
@@ -1429,7 +1452,7 @@ function renderBlankLifeDayView(dateStr, { isEditing = null, replyStreamingText 
       ${renderPhotoGridHtml(photos, { editable: true })}
       <div class="my-note-actions">
         <div class="note-photo-add-btn ${photos.length >= 4 ? 'disabled' : ''}" id="life-photo-add">
-          <span>📷 配图${photos.length ? ` (${photos.length}/4)` : ''}</span>
+          <span>${renderUiIcon('camera', 13)}配图${photos.length ? ` (${photos.length}/4)` : ''}</span>
           <input type="file" id="life-photo-file" accept="image/*" class="photo-file-overlay" aria-label="选择照片" ${photos.length >= 4 ? 'disabled' : ''} />
         </div>
         ${hasContent ? `<button type="button" class="note-btn-cancel" id="life-cancel">取消</button>` : ''}
@@ -2085,13 +2108,13 @@ function openArchiveModal(initialFilter = 'all') {
             const titleText = note ? note : photosCount ? `上传了 ${photosCount} 张生活照` : entry?.title || '星标手记';
             const subPrefix = entry ? `${formatShortDate(dt)} ${weekday} · ${entry.title}` : `${formatShortDate(dt)} ${weekday} · 生活随笔`;
             const badges = [
-              star ? '★' : '',
-              note ? '✎' : '',
-              photosCount ? '🖼' : '',
-              reply ? '✦' : '',
+              star ? renderUiIcon('star', 11) : '',
+              note ? renderUiIcon('pen', 11) : '',
+              photosCount ? renderUiIcon('image', 11) : '',
+              reply ? renderUiIcon('sparkle', 11) : '',
             ]
               .filter(Boolean)
-              .join(' ');
+              .join('');
             return `
               <button type="button" class="cat-drill-item" data-archive-date="${escapeHtml(dt)}">
                 <div class="cat-drill-main">
@@ -2128,8 +2151,8 @@ function openArchiveModal(initialFilter = 'all') {
         <div class="cat-modal-body">
           <div class="archive-seg" role="tablist">
             <button type="button" class="archive-seg-btn ${activeFilter === 'all' ? 'active' : ''}" data-af="all">全部 (${allDates.length})</button>
-            <button type="button" class="archive-seg-btn ${activeFilter === 'star' ? 'active' : ''}" data-af="star">★ 星标 (${starredSet.size})</button>
-            <button type="button" class="archive-seg-btn ${activeFilter === 'note' ? 'active' : ''}" data-af="note">✎ 补记 (${notedSet.size})</button>
+            <button type="button" class="archive-seg-btn ${activeFilter === 'star' ? 'active' : ''}" data-af="star">${renderUiIcon('star', 11)}星标 (${starredSet.size})</button>
+            <button type="button" class="archive-seg-btn ${activeFilter === 'note' ? 'active' : ''}" data-af="note">${renderUiIcon('pen', 11)}补记 (${notedSet.size})</button>
           </div>
           <div class="cat-drill-list">${rowsHtml}</div>
         </div>
@@ -3130,7 +3153,7 @@ function renderStats() {
     const dateChips = (n.milestoneDates || [])
       .map(
         (dt) =>
-          `<button type="button" class="sk-date-chip" data-sk-date="${escapeHtml(dt)}">📅 ${escapeHtml(formatShortDate(dt))} ›</button>`
+          `<button type="button" class="sk-date-chip" data-sk-date="${escapeHtml(dt)}">${renderUiIcon('calendar', 11)}<span>${escapeHtml(formatShortDate(dt))} ›</span></button>`
       )
       .join('');
     return `
