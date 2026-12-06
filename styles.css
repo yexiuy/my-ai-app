@@ -208,7 +208,9 @@ textarea:focus-visible {
 .topbar-left {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
 }
 
 .topbar-title {
@@ -216,6 +218,7 @@ textarea:focus-visible {
   font-weight: 700;
   letter-spacing: 0.01em;
   color: var(--on-bg);
+  flex-shrink: 0;
 }
 
 .topbar-sub {
@@ -223,6 +226,9 @@ textarea:focus-visible {
   font-weight: 500;
   color: var(--on-bg-sub);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .topbar-back {
@@ -263,13 +269,14 @@ textarea:focus-visible {
 
 .topbar-right {
   display: flex;
-  gap: 8px;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .circle-btn {
   position: relative;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   border: 1px solid rgba(0, 46, 165, 0.10);
   background: #F4F6FA;
@@ -278,13 +285,19 @@ textarea:focus-visible {
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: transform 120ms var(--ease-out), background-color 150ms ease;
+  transition: transform 120ms var(--ease-out), background-color 150ms ease, color 150ms ease;
 }
 
 .circle-btn::after {
   content: '';
   position: absolute;
-  inset: -5px;
+  inset: -6px;
+}
+
+.circle-btn.active {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
 }
 
 [data-theme="dark"] .circle-btn {
@@ -292,6 +305,11 @@ textarea:focus-visible {
   background: var(--surface);
   color: var(--ink-secondary);
   box-shadow: var(--shadow);
+}
+
+[data-theme="dark"] .circle-btn.active {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .circle-btn:active {
@@ -1718,7 +1736,7 @@ textarea:focus-visible {
   color: var(--hero-ink-sub);
 }
 
-/* 2. Unified Editorial 2x2 KPI Card (Keeping Clean Emojis) */
+/* 2. Sleek 2-Column Single-Row KPI Card (Completed Events + Total Compute) */
 .kpi-grid {
   background: var(--surface);
   border: 0.5px solid var(--card-border);
@@ -1731,10 +1749,10 @@ textarea:focus-visible {
 
 .kpi-box {
   position: relative;
-  padding: 17px 20px 16px;
+  padding: 15px 18px 14px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
 }
 
 .kpi-box:nth-child(even)::before {
@@ -1747,14 +1765,48 @@ textarea:focus-visible {
   background: var(--hairline);
 }
 
-.kpi-box:nth-child(n + 3)::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 16px;
-  right: 16px;
-  height: 0.5px;
-  background: var(--hairline);
+/* 2-Tab Segmented Capsule Control below KPI */
+.stats-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  border: 0.5px solid var(--card-border);
+}
+
+.stats-seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 9px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), transform 120ms var(--ease-out), box-shadow 160ms var(--ease-out);
+}
+
+.stats-seg-btn:active {
+  transform: scale(0.97);
+}
+
+.stats-seg-btn.active {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 4px 12px rgba(0, 46, 165, 0.16);
+}
+
+[data-theme="dark"] .stats-seg-btn.active {
+  box-shadow: 0 4px 14px rgba(91, 228, 172, 0.22);
+}
+
+.stats-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 .kpi-head {
@@ -2351,8 +2403,8 @@ textarea:focus-visible {
   max-width: 432px;
   z-index: 30;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  padding: 9px 6px;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 9px 10px;
   border-radius: 999px;
   background: var(--nav-bg);
   box-shadow: 0 10px 28px rgba(0, 46, 165, 0.12);

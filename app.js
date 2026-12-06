@@ -54,6 +54,8 @@ const state = {
   aiBusy: false,
   aiAbort: null,
   aiKbSettled: false,
+  statsTab: 'data',
+  settingsOrigin: null,
   selectedDonutCat: null,
   swipeEnterDir: 0,
   returnTarget: null,
@@ -325,6 +327,7 @@ function updateTopbar() {
   backShelfBtn.classList.add('hidden');
   backLatestBtn.classList.add('hidden');
   titleEl.classList.remove('hidden');
+  $('btn-settings')?.classList.toggle('active', state.activeView === 'settings');
 
   if (state.activeView === 'feed') {
     if (state.returnTarget) {
@@ -358,8 +361,10 @@ function updateTopbar() {
     titleEl.textContent = '回顾';
     subEl.textContent = s?.firstDate ? `${formatShortDate(s.firstDate)} – 至今` : '';
   } else if (state.activeView === 'settings') {
-    titleEl.textContent = '设置';
-    subEl.textContent = getModeLabel();
+    titleEl.classList.add('hidden');
+    backShelfBtn.classList.remove('hidden');
+    if (backLabelEl) backLabelEl.textContent = state.settingsOrigin?.label || '返回';
+    subEl.textContent = `设置 · ${getModeLabel()}`;
   }
 }
 
@@ -651,7 +656,7 @@ function renderUnconfigured() {
     <div class="empty-card">
       <div style="font-size:28px;margin-bottom:8px">🔒</div>
       <div style="font-size:16px;font-weight:700;color:var(--ink);margin-bottom:6px">连接 GitHub 私有仓库</div>
-      <p style="margin:0 0 16px;font-size:13.5px">在底部「设置」页填入只读 Token，即可同步你的每日手记。</p>
+      <p style="margin:0 0 16px;font-size:13.5px">点右上角「设置」填入 GitHub Token，即可同步你的每日手记。</p>
       <button class="pill-back-latest" id="goto-settings" style="padding:8px 18px;font-size:13.5px">前往设置</button>
     </div>
   `;
@@ -1638,6 +1643,7 @@ function renderAiHub() {
   const shortcutPills = `
     <button type="button" class="imsg-quick-pill featured" data-report-mode="letter" ${state.aiBusy ? 'disabled' : ''}>💌 月度来信</button>
     <button type="button" class="imsg-quick-pill featured" data-report-mode="work" ${state.aiBusy ? 'disabled' : ''}>📋 职场复盘</button>
+    <button type="button" class="imsg-quick-pill featured" data-report-mode="insight" ${state.aiBusy ? 'disabled' : ''}>🔭 成长洞察</button>
   `;
 
   const starterPills = !hasHistory
@@ -1885,14 +1891,19 @@ async function triggerQuickReport(mode) {
   }
 
   const { ym, label } = getLatestSubstantialYm();
+  const scopeYm = mode === 'insight' ? 'all' : ym;
   const userLabel =
     mode === 'letter'
       ? `💌 给我写一封 ${label} 手记来信`
-      : `📋 帮我生成一份 ${label} 职场复盘`;
+      : mode === 'work'
+        ? `📋 帮我生成一份 ${label} 职场复盘`
+        : '🔭 帮我做一份全量成长洞察分析';
   const loadingPlaceholder =
     mode === 'letter'
       ? `正在翻阅你 ${label} 的手记，准备写信…`
-      : `正在汇总你 ${label} 的项目交付与踩坑沉淀…`;
+      : mode === 'work'
+        ? `正在汇总你 ${label} 的项目交付与踩坑沉淀…`
+        : '正在横向分析你的技能进化曲线与精力密码…';
 
   dismissKeyboardMode();
   state.aiBusy = true;
@@ -1907,7 +1918,7 @@ async function triggerQuickReport(mode) {
   try {
     const { systemPrompt, userPrompt } = await buildSpecialReportPrompt({
       mode,
-      scopeYm: ym,
+      scopeYm,
       index: state.index,
       loadDayEntry,
       getUserNote,
@@ -2408,19 +2419,11 @@ function renderStats() {
       </div>
     </section>
 
-    <!-- 2. Unified Editorial 2x2 KPI Card (Keeping Clean Emojis) -->
+    <!-- 2. Sleek 2-Column Single-Row KPI Card (Completed Events + Total Compute) -->
     <section class="kpi-grid">
-      <div class="kpi-box">
-        <div class="kpi-head"><span class="kpi-emoji" aria-hidden="true">📅</span><span class="kpi-label">记录天数</span></div>
-        <div class="kpi-val">${s.totalDays}<span class="kpi-unit">天</span></div>
-      </div>
       <div class="kpi-box">
         <div class="kpi-head"><span class="kpi-emoji" aria-hidden="true">✅</span><span class="kpi-label">完成事项</span></div>
         <div class="kpi-val">${s.totalEvents}<span class="kpi-unit">件</span></div>
-      </div>
-      <div class="kpi-box">
-        <div class="kpi-head"><span class="kpi-emoji" aria-hidden="true">💬</span><span class="kpi-label">累计对话</span></div>
-        <div class="kpi-val">${s.totalUserMessages}<span class="kpi-unit">次</span></div>
       </div>
       <div class="kpi-box">
         <div class="kpi-head"><span class="kpi-emoji" aria-hidden="true">⚡</span><span class="kpi-label">累计算力</span></div>
@@ -2428,48 +2431,71 @@ function renderStats() {
       </div>
     </section>
 
-    <!-- 3. Daily Smooth Colorful Line Chart (折线图) -->
-    <section class="surface-card chart-card">
-      <div class="chart-head">
-        <h3 class="chart-title">每日投入节奏</h3>
-        <span class="chart-hint-pill" id="line-selected-pill">${formatLineMeta(latestLineDay)}</span>
-      </div>
-      <div id="line-chart-slot">${chronoDays.length ? renderLineChartHtml(latestLineDay.date) : ''}</div>
-    </section>
+    <!-- 3. 2-Tab Segmented Capsule Switcher: Data Stats vs Growth Skill Tree -->
+    <div class="stats-seg" role="tablist" aria-label="回顾维度切换">
+      <button type="button" class="stats-seg-btn ${state.statsTab === 'data' ? 'active' : ''}" data-stats-tab="data" role="tab" aria-selected="${state.statsTab === 'data'}">数据统计</button>
+      <button type="button" class="stats-seg-btn ${state.statsTab === 'skills' ? 'active' : ''}" data-stats-tab="skills" role="tab" aria-selected="${state.statsTab === 'skills'}">成长技能树</button>
+    </div>
 
-    <!-- 4. Multi-Color Category Donut Chart (Interactive Drill-Down) -->
-    <section class="surface-card chart-card">
-      <div class="chart-head">
-        <h3 class="chart-title">专注领域分布</h3>
-        <span class="section-meta">${cats.length} 个维度 · 轻点查看</span>
-      </div>
-      <div id="donut-section-slot">${renderDonutSectionHtml(state.selectedDonutCat)}</div>
-    </section>
+    <!-- Tab A: Quantitative Data Statistics -->
+    <div id="stats-panel-data" class="stats-panel ${state.statsTab === 'data' ? '' : 'hidden'}">
+      <section class="surface-card chart-card">
+        <div class="chart-head">
+          <h3 class="chart-title">专注领域分布</h3>
+          <span class="section-meta">${cats.length} 个维度 · 轻点查看</span>
+        </div>
+        <div id="donut-section-slot">${renderDonutSectionHtml(state.selectedDonutCat)}</div>
+      </section>
 
-    <!-- 5. Model Attendance -->
-    <section class="surface-card chart-card">
-      <div class="chart-head">
-        <h3 class="chart-title">AI 搭档出勤</h3>
-        <span class="section-meta">按事项统计</span>
-      </div>
-      <div class="model-split-bar">
-        ${modelBarHtml}
-      </div>
-      <div class="model-legend-row">
-        ${modelLegendHtml}
-      </div>
-    </section>
+      <section class="surface-card chart-card">
+        <div class="chart-head">
+          <h3 class="chart-title">每日投入节奏</h3>
+          <span class="chart-hint-pill" id="line-selected-pill">${formatLineMeta(latestLineDay)}</span>
+        </div>
+        <div id="line-chart-slot">${chronoDays.length ? renderLineChartHtml(latestLineDay.date) : ''}</div>
+      </section>
 
-    <!-- 6. Interactive 4-Branch Skill Tree -->
-    <section class="surface-card chart-card skill-tree-card">
-      <div class="chart-head">
-        <h3 class="chart-title">成长技能树</h3>
-        <span class="chart-hint-pill">Lv.${skillTree.totalLevel || 0} · ${skillTree.unlockedCount || 0}/${skillTree.totalNodes || 16} 已点亮</span>
-      </div>
-      <div id="skill-tree-stage">${renderSkillTreeColumns(selectedSkillId)}</div>
-      <div id="skill-inspector-slot">${renderSkillInspector(selectedSkillId)}</div>
-    </section>
+      <section class="surface-card chart-card">
+        <div class="chart-head">
+          <h3 class="chart-title">AI 搭档出勤</h3>
+          <span class="section-meta">按事项统计</span>
+        </div>
+        <div class="model-split-bar">
+          ${modelBarHtml}
+        </div>
+        <div class="model-legend-row">
+          ${modelLegendHtml}
+        </div>
+      </section>
+    </div>
+
+    <!-- Tab B: Cyber 4-Branch Skill Tree -->
+    <div id="stats-panel-skills" class="stats-panel ${state.statsTab === 'skills' ? '' : 'hidden'}">
+      <section class="surface-card chart-card skill-tree-card">
+        <div class="chart-head">
+          <h3 class="chart-title">成长技能树</h3>
+          <span class="chart-hint-pill">Lv.${skillTree.totalLevel || 0} · ${skillTree.unlockedCount || 0}/${skillTree.totalNodes || 16} 已点亮</span>
+        </div>
+        <div id="skill-tree-stage">${renderSkillTreeColumns(selectedSkillId)}</div>
+        <div id="skill-inspector-slot">${renderSkillInspector(selectedSkillId)}</div>
+      </section>
+    </div>
   `;
+
+  canvas.querySelectorAll('.stats-seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.statsTab || 'data';
+      if (state.statsTab === next) return;
+      state.statsTab = next;
+      canvas.querySelectorAll('.stats-seg-btn').forEach((b) => {
+        const act = b.dataset.statsTab === next;
+        b.classList.toggle('active', act);
+        b.setAttribute('aria-selected', String(act));
+      });
+      $('stats-panel-data')?.classList.toggle('hidden', next !== 'data');
+      $('stats-panel-skills')?.classList.toggle('hidden', next !== 'skills');
+    });
+  });
 
   const dayLookup = new Map(days.map((d) => [d.date, d]));
   let activeLineDate = latestLineDay.date;
@@ -2660,6 +2686,17 @@ function handleAppBack({ allowExit = false } = {}) {
     }
   }
 
+  // 2.5. Settings page (opened from top-right gear) -> return to origin view
+  if (state.activeView === 'settings') {
+    const origin = state.settingsOrigin;
+    state.settingsOrigin = null;
+    if (origin?.view === 'calendar') {
+      state.openBookYm = origin.bookYm || null;
+    }
+    switchView(origin?.view || 'feed', { restoreScroll: true });
+    return true;
+  }
+
   // 3. Inside an opened Month Book -> ALWAYS go up to Calendar main page
   if (state.activeView === 'calendar' && state.openBookYm) {
     saveCurrentScroll();
@@ -2719,13 +2756,19 @@ function initHistoryNavigation() {
   });
 }
 
-function switchView(viewName, { restoreScroll = false, skipScrollSave = false, preserveReturn = false } = {}) {
+function switchView(
+  viewName,
+  { restoreScroll = false, skipScrollSave = false, preserveReturn = false, preserveSettingsOrigin = false } = {}
+) {
   const prevView = state.activeView;
   if (prevView === 'ai' && viewName !== 'ai') {
     dismissKeyboardMode();
   }
   if (!preserveReturn) {
     state.returnTarget = null;
+  }
+  if (!preserveSettingsOrigin && viewName !== 'settings') {
+    state.settingsOrigin = null;
   }
   if (!skipScrollSave && prevView !== viewName) {
     saveCurrentScroll();
@@ -2787,6 +2830,20 @@ function initEvents() {
 
   $('btn-shelf-back').addEventListener('click', () => {
     handleAppBack({ allowExit: false });
+  });
+
+  $('btn-settings')?.addEventListener('click', () => {
+    if (state.activeView === 'settings') {
+      handleAppBack({ allowExit: false });
+      return;
+    }
+    const labelMap = { feed: '手记', calendar: state.openBookYm ? `${Number(state.openBookYm.slice(5, 7))}月` : '日历', ai: '搭档', stats: '回顾' };
+    state.settingsOrigin = {
+      view: state.activeView,
+      bookYm: state.openBookYm,
+      label: labelMap[state.activeView] || '返回',
+    };
+    switchView('settings', { preserveSettingsOrigin: true });
   });
 
   $('cal-prev').addEventListener('click', () => {
