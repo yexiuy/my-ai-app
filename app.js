@@ -2308,12 +2308,6 @@ function renderOpenedMonthBook(ym) {
 /* ===========================
    VIEW 3: AI COMPANION HUB (APPLE iMESSAGE STYLE + STUDIO)
    =========================== */
-const AI_QUICK_CHIPS = [
-  { label: '穿刺珠宝调研', query: '我9月研究穿刺珠宝和竞对独立站时总结过什么？' },
-  { label: '广东麻将踩坑', query: '我之前做广东麻将项目踩过哪些坑？最后怎么解决的？' },
-  { label: '飞书与 MCP', query: '这半年我折腾过哪些飞书多维表格、妙搭和 MCP 工具？' },
-  { label: '技能树进化', query: '帮我看看从5月到现在，我的技能树是怎么一步步进化的？' },
-];
 
 function getValidDatesSet() {
   return new Set((state.index?.days || []).map((d) => d.date));
@@ -2396,22 +2390,11 @@ function renderAiHub() {
         </div>
       </div>`;
 
-  const shortcutPills = `
-    <button type="button" class="imsg-quick-pill featured" data-report-mode="letter" ${state.aiBusy ? 'disabled' : ''}>💌 月度来信</button>
-    <button type="button" class="imsg-quick-pill featured" data-report-mode="work" ${state.aiBusy ? 'disabled' : ''}>📋 职场复盘</button>
-    <button type="button" class="imsg-quick-pill featured" data-report-mode="insight" ${state.aiBusy ? 'disabled' : ''}>🔭 成长洞察</button>
-  `;
-
-  const starterPills = !hasHistory
-    ? AI_QUICK_CHIPS.map(
-        (c) => `<button type="button" class="imsg-quick-pill" data-quick-q="${escapeHtml(c.query)}">${escapeHtml(c.label)}</button>`
-      ).join('')
-    : '';
-
   const quickChipsHtml = `
     <div class="imsg-quick-row">
-      ${shortcutPills}
-      ${starterPills}
+      <button type="button" class="imsg-quick-pill featured" data-report-mode="letter" ${state.aiBusy ? 'disabled' : ''}>💌 月度来信</button>
+      <button type="button" class="imsg-quick-pill featured" data-report-mode="work" ${state.aiBusy ? 'disabled' : ''}>📋 职场复盘</button>
+      <button type="button" class="imsg-quick-pill featured" data-report-mode="insight" ${state.aiBusy ? 'disabled' : ''}>🔭 成长洞察</button>
     </div>
   `;
 
@@ -2488,11 +2471,6 @@ function renderAiHub() {
         triggerQuickReport(mode);
       }
     });
-  });
-
-  canvas.querySelectorAll('.imsg-quick-pill[data-quick-q]').forEach((btn) => {
-    btn.addEventListener('pointerdown', (e) => e.preventDefault());
-    btn.addEventListener('click', () => sendAiChatMessage(btn.dataset.quickQ));
   });
 
   const input = $('ai-chat-input');
