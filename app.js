@@ -2419,15 +2419,15 @@ function renderStats() {
       </div>
     </section>
 
-    <!-- 2. Sleek 2-Column Single-Row KPI Card (Completed Events + Total Compute) -->
+    <!-- 2. Sleek Centered 2-Column KPI Card (Completed Events + Total Compute) -->
     <section class="kpi-grid">
       <div class="kpi-box">
-        <div class="kpi-head"><span class="kpi-emoji" aria-hidden="true">✅</span><span class="kpi-label">完成事项</span></div>
         <div class="kpi-val">${s.totalEvents}<span class="kpi-unit">件</span></div>
+        <div class="kpi-label">完成事项</div>
       </div>
       <div class="kpi-box">
-        <div class="kpi-head"><span class="kpi-emoji" aria-hidden="true">⚡</span><span class="kpi-label">累计算力</span></div>
         <div class="kpi-val">${tok.val}<span class="kpi-unit">${tok.unit}</span></div>
+        <div class="kpi-label">累计算力</div>
       </div>
     </section>
 
