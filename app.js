@@ -1255,7 +1255,7 @@ function renderMyNoteBlock(dateStr, isEditing = false, replyStreamingText = null
         <div class="my-note-actions">
           <div class="note-photo-add-btn ${photos.length >= 4 ? 'disabled' : ''}" id="note-photo-add">
             <span>📷 配图${photos.length ? ` (${photos.length}/4)` : ''}</span>
-            <input type="file" id="note-photo-file" accept="image/*" multiple class="photo-file-overlay" aria-label="选择照片" ${photos.length >= 4 ? 'disabled' : ''} />
+            <input type="file" id="note-photo-file" accept="image/*" class="photo-file-overlay" aria-label="选择照片" ${photos.length >= 4 ? 'disabled' : ''} />
           </div>
           <button type="button" class="note-btn-cancel" id="note-cancel">取消</button>
           <button type="button" class="note-btn-save" id="note-save">保存</button>
@@ -1430,7 +1430,7 @@ function renderBlankLifeDayView(dateStr, { isEditing = null, replyStreamingText 
       <div class="my-note-actions">
         <div class="note-photo-add-btn ${photos.length >= 4 ? 'disabled' : ''}" id="life-photo-add">
           <span>📷 配图${photos.length ? ` (${photos.length}/4)` : ''}</span>
-          <input type="file" id="life-photo-file" accept="image/*" multiple class="photo-file-overlay" aria-label="选择照片" ${photos.length >= 4 ? 'disabled' : ''} />
+          <input type="file" id="life-photo-file" accept="image/*" class="photo-file-overlay" aria-label="选择照片" ${photos.length >= 4 ? 'disabled' : ''} />
         </div>
         ${hasContent ? `<button type="button" class="note-btn-cancel" id="life-cancel">取消</button>` : ''}
         <button type="button" class="note-btn-save" id="life-save">保存并同步</button>
