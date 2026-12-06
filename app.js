@@ -106,6 +106,32 @@ function getWeekdayLabel(dateStr) {
   return names[new Date(y, m - 1, d).getDay()] || '';
 }
 
+function getTodayDateStr() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function shiftDateStr(dateStr, deltaDays) {
+  const [y, m, d] = String(dateStr || getTodayDateStr()).split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+}
+
+function setNoteEditingMode(active) {
+  document.body.classList.toggle('note-editing', Boolean(active));
+}
+
+function bringNoteCardIntoView(cardEl) {
+  if (!cardEl) return;
+  const doScroll = () => {
+    const rect = cardEl.getBoundingClientRect();
+    const targetY = Math.max(0, Math.round(rect.top + window.scrollY - 76));
+    window.scrollTo({ top: targetY, behavior: 'smooth' });
+  };
+  setTimeout(doScroll, 60);
+  setTimeout(doScroll, 280);
+}
+
 function formatTokens(n) {
   const num = Number(n || 0);
   if (num >= 1_000_000_000) return { val: (num / 1_000_000_000).toFixed(2), unit: 'B' };
@@ -1153,17 +1179,30 @@ function renderActivityCurveSvg(hourly = [], peakHour = null, activeWindow = '')
 
 function getDateStripInfo() {
   const days = state.index?.days || [];
-  if (!days.length) return { html: '', posClass: '' };
+  const todayStr = getTodayDateStr();
+  const latestRecorded = days[0]?.date || todayStr;
+  const maxDate = latestRecorded > todayStr ? latestRecorded : todayStr;
+  const anchorDate = state.currentDate || latestRecorded;
 
-  // Chronological (oldest -> newest) sliding 7-day window centered on currently viewed date
-  const chrono = [...days].reverse();
-  const curIdx = chrono.findIndex((d) => d.date === state.currentDate);
-  const anchor = curIdx >= 0 ? curIdx : chrono.length - 1;
-  let start = Math.max(0, anchor - 3);
-  if (start + 7 > chrono.length) {
-    start = Math.max(0, chrono.length - 7);
+  const entrySet = new Set(days.map((d) => d.date));
+  const notedSet = getNotedDatesSet();
+
+  // Continuous 7 real calendar days centered on anchorDate, clamped at maxDate (today)
+  let endDate = shiftDateStr(anchorDate, 3);
+  if (endDate > maxDate) endDate = maxDate;
+  const startDate = shiftDateStr(endDate, -6);
+
+  const slice = [];
+  for (let i = 0; i < 7; i++) {
+    const dt = shiftDateStr(startDate, i);
+    slice.push({
+      date: dt,
+      weekday: getWeekdayLabel(dt),
+      hasEntry: entrySet.has(dt),
+      hasNote: notedSet.has(dt),
+    });
   }
-  const slice = chrono.slice(start, start + 7);
+
   const activeIdx = slice.findIndex((d) => d.date === state.currentDate);
   const posClass =
     activeIdx === 0
@@ -1179,11 +1218,13 @@ function getDateStripInfo() {
           const dayNum = d.date.slice(8, 10);
           const shortWeek = (d.weekday || '').replace('周', '');
           const active = d.date === state.currentDate;
+          const isBlank = !d.hasEntry && !d.hasNote;
+          const dotCls = d.hasEntry ? 'dp-dot' : d.hasNote ? 'dp-dot note' : 'dp-dot empty';
           return `
-            <button class="date-pill ${active ? 'active' : ''}" data-date="${escapeHtml(d.date)}" title="${escapeHtml(formatShortDate(d.date))}" role="tab" aria-selected="${active}">
+            <button class="date-pill ${active ? 'active' : ''} ${isBlank ? 'is-blank' : ''}" data-date="${escapeHtml(d.date)}" title="${escapeHtml(formatShortDate(d.date))}" role="tab" aria-selected="${active}">
               <span class="dp-week">${escapeHtml(shortWeek)}</span>
               <span class="dp-num">${escapeHtml(dayNum)}</span>
-              <span class="dp-dot"></span>
+              <span class="${dotCls}"></span>
             </button>
           `;
         })
@@ -1212,8 +1253,8 @@ function renderMyNoteBlock(dateStr, isEditing = false, replyStreamingText = null
         <textarea class="my-note-textarea" id="my-note-input" placeholder="今天还有什么想补充的小情绪或备忘…">${escapeHtml(saved)}</textarea>
         ${renderPhotoGridHtml(photos, { editable: true })}
         <div class="my-note-actions">
-          <input type="file" id="note-photo-file" accept="image/*" multiple class="hidden" />
-          <button type="button" class="note-photo-add-btn" id="note-photo-add" ${photos.length >= 4 ? 'disabled' : ''}>📷 配图${photos.length ? ` (${photos.length}/4)` : ''}</button>
+          <input type="file" id="note-photo-file" accept="image/*" multiple class="sr-only-file" />
+          <label for="note-photo-file" class="note-photo-add-btn ${photos.length >= 4 ? 'disabled' : ''}" id="note-photo-add">📷 配图${photos.length ? ` (${photos.length}/4)` : ''}</label>
           <button type="button" class="note-btn-cancel" id="note-cancel">取消</button>
           <button type="button" class="note-btn-save" id="note-save">保存</button>
         </div>
@@ -1259,21 +1300,48 @@ function bindMyNoteEvents(dateStr) {
   const slot = $('my-note-slot');
   if (!slot) return;
   const isEditing = Boolean($('my-note-input'));
+  setNoteEditingMode(isEditing);
+
   const rerender = (editing, streamingText = null) => {
     slot.innerHTML = renderMyNoteBlock(dateStr, editing, streamingText);
     bindMyNoteEvents(dateStr);
-    if (editing) $('my-note-input')?.focus();
+    if (editing) {
+      const ta = $('my-note-input');
+      ta?.focus();
+      bringNoteCardIntoView(slot.querySelector('.my-note-card'));
+    }
   };
+
   hydratePhotoGrid(slot, dateStr, { editable: isEditing, onChanged: () => rerender(isEditing) });
   $('note-add')?.addEventListener('click', () => rerender(true));
   $('note-edit')?.addEventListener('click', () => rerender(true));
-  $('note-cancel')?.addEventListener('click', () => rerender(false));
-  $('note-photo-add')?.addEventListener('click', () => $('note-photo-file')?.click());
+  $('note-cancel')?.addEventListener('click', () => {
+    setNoteEditingMode(false);
+    rerender(false);
+  });
+
+  const noteInput = $('my-note-input');
+  noteInput?.addEventListener('focus', () => {
+    setNoteEditingMode(true);
+    bringNoteCardIntoView(slot.querySelector('.my-note-card'));
+  });
+
+  $('note-photo-add')?.addEventListener('click', (e) => {
+    const fallbackToken = getGithubConfig().token || '';
+    if (!isPhotoRepoConfigured(getPhotoRepoConfig(), fallbackToken)) {
+      e.preventDefault();
+      setNoteEditingMode(false);
+      showToast('请先在「设置 → 独立照片仓库」填好照片库名', 3000);
+      state.settingsOrigin = { view: state.activeView, bookYm: state.openBookYm, label: '手记' };
+      switchView('settings', { preserveSettingsOrigin: true });
+    }
+  });
   $('note-photo-file')?.addEventListener('change', async (e) => {
+    const picked = Array.from(e.target.files || []);
+    e.target.value = '';
     const draft = $('my-note-input')?.value;
     if (typeof draft === 'string') saveUserNote(dateStr, draft);
-    await handlePhotoFilesUpload(dateStr, e.target.files, { onDone: () => rerender(true) });
-    e.target.value = '';
+    await handlePhotoFilesUpload(dateStr, picked, { onDone: () => rerender(true) });
   });
   $('note-save')?.addEventListener('click', async () => {
     const val = $('my-note-input')?.value || '';
@@ -1358,8 +1426,8 @@ function renderBlankLifeDayView(dateStr, { isEditing = null, replyStreamingText 
       <textarea class="my-note-textarea" id="life-note-input" rows="4" placeholder="今天发生了什么有意思的小事？">${escapeHtml(saved)}</textarea>
       ${renderPhotoGridHtml(photos, { editable: true })}
       <div class="my-note-actions">
-        <input type="file" id="life-photo-file" accept="image/*" multiple class="hidden" />
-        <button type="button" class="note-photo-add-btn" id="life-photo-add" ${photos.length >= 4 ? 'disabled' : ''}>📷 配图${photos.length ? ` (${photos.length}/4)` : ''}</button>
+        <input type="file" id="life-photo-file" accept="image/*" multiple class="sr-only-file" />
+        <label for="life-photo-file" class="note-photo-add-btn ${photos.length >= 4 ? 'disabled' : ''}" id="life-photo-add">📷 配图${photos.length ? ` (${photos.length}/4)` : ''}</label>
         ${hasContent ? `<button type="button" class="note-btn-cancel" id="life-cancel">取消</button>` : ''}
         <button type="button" class="note-btn-save" id="life-save">保存并同步</button>
       </div>
@@ -1390,27 +1458,44 @@ function renderBlankLifeDayView(dateStr, { isEditing = null, replyStreamingText 
       }
     `;
 
+  const strip = getDateStripInfo();
   canvas.innerHTML = `
-    ${renderDateStripHtml()}
-    <section class="life-hero-card">
-      <div class="life-hero-top">
-        <span class="life-date">${escapeHtml(formatShortDate(dateStr))} · ${escapeHtml(weekday)}</span>
-        <div class="hero-top-right">
-          <button type="button" class="hero-star-btn life-star-btn ${starred ? 'starred' : ''}" id="btn-day-star" aria-label="${starred ? '取消星标' : '星标这一天'}" aria-pressed="${starred}">
-            ${renderStarSvg(starred)}
-          </button>
-          <span class="life-mood-badge">${escapeHtml(currentMood.emoji)} ${escapeHtml(currentMood.label)}</span>
+    <div class="today-folder life-folder ${strip.posClass}">
+      ${strip.html}
+      <section class="life-hero-card">
+        <div class="life-hero-top">
+          <span class="life-date">${escapeHtml(formatShortDate(dateStr))} · ${escapeHtml(weekday)}</span>
+          <div class="hero-top-right">
+            <button type="button" class="hero-star-btn life-star-btn ${starred ? 'starred' : ''}" id="btn-day-star" aria-label="${starred ? '取消星标' : '星标这一天'}" aria-pressed="${starred}">
+              ${renderStarSvg(starred)}
+            </button>
+            <span class="life-mood-badge">${escapeHtml(currentMood.emoji)} ${escapeHtml(currentMood.label)}</span>
+          </div>
         </div>
-      </div>
-      ${bodyHtml}
-    </section>
+        ${bodyHtml}
+      </section>
+    </div>
   `;
 
+  setNoteEditingMode(false);
   bindDateStripEvents();
   bindDayStarButton(dateStr);
   hydratePhotoGrid(canvas, dateStr, {
     editable: editing,
     onChanged: () => renderBlankLifeDayView(dateStr, { isEditing: editing }),
+  });
+
+  const lifeTa = $('life-note-input');
+  lifeTa?.addEventListener('focus', () => {
+    setNoteEditingMode(true);
+    bringNoteCardIntoView(canvas.querySelector('.life-hero-card'));
+  });
+  lifeTa?.addEventListener('blur', () => {
+    setTimeout(() => {
+      if (document.activeElement !== $('life-note-input')) {
+        setNoteEditingMode(false);
+      }
+    }, 180);
   });
 
   canvas.querySelectorAll('.life-mood-pill').forEach((btn) => {
@@ -1423,25 +1508,40 @@ function renderBlankLifeDayView(dateStr, { isEditing = null, replyStreamingText 
     });
   });
 
-  $('life-photo-add')?.addEventListener('click', () => $('life-photo-file')?.click());
+  $('life-photo-add')?.addEventListener('click', (e) => {
+    const fallbackToken = getGithubConfig().token || '';
+    if (!isPhotoRepoConfigured(getPhotoRepoConfig(), fallbackToken)) {
+      e.preventDefault();
+      setNoteEditingMode(false);
+      showToast('请先在「设置 → 独立照片仓库」填好照片库名', 3000);
+      state.settingsOrigin = { view: state.activeView, bookYm: state.openBookYm, label: '手记' };
+      switchView('settings', { preserveSettingsOrigin: true });
+    }
+  });
   $('life-photo-file')?.addEventListener('change', async (e) => {
+    const picked = Array.from(e.target.files || []);
+    e.target.value = '';
     const draft = $('life-note-input')?.value;
     if (typeof draft === 'string') saveUserNote(dateStr, draft);
     saveNoteMood(dateStr, selectedMood);
-    await handlePhotoFilesUpload(dateStr, e.target.files, {
+    await handlePhotoFilesUpload(dateStr, picked, {
       onDone: () => renderBlankLifeDayView(dateStr, { isEditing: true }),
     });
-    e.target.value = '';
   });
 
   $('life-edit')?.addEventListener('click', () => {
     renderBlankLifeDayView(dateStr, { isEditing: true });
-    $('life-note-input')?.focus();
+    const ta = $('life-note-input');
+    setNoteEditingMode(true);
+    ta?.focus();
+    bringNoteCardIntoView(canvas.querySelector('.life-hero-card'));
   });
   $('life-cancel')?.addEventListener('click', () => {
+    setNoteEditingMode(false);
     renderBlankLifeDayView(dateStr, { isEditing: false });
   });
   $('life-save')?.addEventListener('click', async () => {
+    setNoteEditingMode(false);
     const val = $('life-note-input')?.value || '';
     const hasPhotos = getDayPhotos(dateStr).length > 0;
     saveUserNote(dateStr, val);
@@ -1833,22 +1933,20 @@ function initTodaySwipeGesture() {
     resetTransform(true);
     if (!shouldSwitch) return;
 
+    if (!state.currentDate) return;
     const days = state.index?.days || [];
-    const idx = days.findIndex((d) => d.date === state.currentDate);
-    if (idx < 0) return;
+    const todayStr = getTodayDateStr();
+    const latestRecorded = days[0]?.date || todayStr;
+    const maxDate = latestRecorded > todayStr ? latestRecorded : todayStr;
 
-    // Swipe right (dx > 0) -> previous (older) day; Swipe left (dx < 0) -> next (newer) day
-    const nextIdx = lastDx > 0 ? idx + 1 : idx - 1;
-    if (nextIdx < 0) {
-      showToast('已经是最新一天了');
-      return;
-    }
-    if (nextIdx >= days.length) {
-      showToast('已经是第一天了');
+    // Swipe right (dx > 0) -> yesterday (-1 day); Swipe left (dx < 0) -> tomorrow (+1 day, clamped at today)
+    const nextDate = shiftDateStr(state.currentDate, lastDx > 0 ? -1 : 1);
+    if (nextDate > maxDate) {
+      showToast('已经是今天了');
       return;
     }
     state.swipeEnterDir = lastDx > 0 ? -1 : 1;
-    openDay(days[nextIdx].date);
+    openDay(nextDate);
   };
 
   el.addEventListener('touchend', finishSwipe, { passive: true });
@@ -3413,12 +3511,18 @@ function handleAppBack({ allowExit = false } = {}) {
 
   // 2. Dismiss active note editor cleanly on Today view
   if (state.activeView === 'feed' && $('my-note-input') && state.currentDate) {
+    setNoteEditingMode(false);
     const slot = $('my-note-slot');
     if (slot) {
       slot.innerHTML = renderMyNoteBlock(state.currentDate, false);
       bindMyNoteEvents(state.currentDate);
       return true;
     }
+  }
+  if (state.activeView === 'feed' && document.body.classList.contains('note-editing')) {
+    setNoteEditingMode(false);
+    if (document.activeElement?.tagName === 'TEXTAREA') document.activeElement.blur();
+    return true;
   }
 
   // 2.5. Settings page (opened from top-right gear) -> return to origin view
@@ -3498,6 +3602,9 @@ function switchView(
   const prevView = state.activeView;
   if (prevView === 'ai' && viewName !== 'ai') {
     dismissKeyboardMode();
+  }
+  if (prevView === 'feed' && viewName !== 'feed') {
+    setNoteEditingMode(false);
   }
   if (!preserveReturn) {
     state.returnTarget = null;
