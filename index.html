@@ -184,50 +184,30 @@
         </form>
 
         <div class="section-row" style="margin-top:16px">
-          <span class="section-label">云相册存储（0 元免费图床 · S3 兼容）</span>
+          <span class="section-label">独立照片仓库（GITHUB 私有库）</span>
         </div>
-        <form id="photo-storage-form">
-          <div class="preset-chips" id="s3-preset-chips">
-            <button type="button" class="preset-chip" data-s3-preset="b2">Backblaze B2（免绑卡10G）</button>
-            <button type="button" class="preset-chip" data-s3-preset="qiniu">七牛云（国内10G）</button>
-            <button type="button" class="preset-chip" data-s3-preset="r2">Cloudflare R2（10G）</button>
-            <button type="button" class="preset-chip" data-s3-preset="cos">腾讯云 COS</button>
-            <button type="button" class="preset-chip" data-s3-preset="custom">自定义 S3</button>
-          </div>
-          <p class="form-note" id="s3-preset-hint" style="margin-top:0;margin-bottom:8px"></p>
+        <form id="photo-repo-form">
           <div class="surface-card list-card">
             <label class="input-row">
-              <span class="input-label">Endpoint</span>
-              <input type="text" id="input-s3-endpoint" placeholder="https://s3.us-west-004.backblazeb2.com" autocomplete="off" />
+              <span class="input-label">照片仓库</span>
+              <input type="text" id="input-photo-repo" placeholder="yexiuy/my-ai-photos" autocomplete="off" />
             </label>
             <label class="input-row">
-              <span class="input-label">Region</span>
-              <input type="text" id="input-s3-region" placeholder="us-west-004 或 auto" autocomplete="off" />
+              <span class="input-label">分支</span>
+              <input type="text" id="input-photo-branch" placeholder="main" value="main" autocomplete="off" />
             </label>
             <label class="input-row">
-              <span class="input-label">Bucket</span>
-              <input type="text" id="input-s3-bucket" placeholder="存储桶名称" autocomplete="off" />
-            </label>
-            <label class="input-row">
-              <span class="input-label">Access Key</span>
-              <input type="text" id="input-s3-ak" placeholder="Key ID / AccessKey" autocomplete="off" />
-            </label>
-            <label class="input-row">
-              <span class="input-label">Secret Key</span>
-              <input type="password" id="input-s3-sk" placeholder="Application Key / SecretKey" autocomplete="off" />
-            </label>
-            <label class="input-row">
-              <span class="input-label">公开域名</span>
-              <input type="text" id="input-s3-public" placeholder="可选，留空自动私有加密看图" autocomplete="off" />
+              <span class="input-label">专用 Token</span>
+              <input type="password" id="input-photo-token" placeholder="留空自动复用上方日记 Token" autocomplete="off" />
             </label>
           </div>
-          <p class="form-note">照片自动压成 ~100 KB 高清 WebP 直传你的云存储，GitHub 里只存照片索引不占体积；留空「公开域名」则默认私有加密访问，完全不公开暴露。</p>
+          <p class="form-note">照片自动压成 ~100 KB 高清 WebP 存进独立私有库，完全不影响日记同步速度；看过的图自动缓存在本机（最多 150 张，以后 0ms 秒开）。</p>
 
           <div class="surface-card list-card" style="margin-top:12px">
-            <button type="submit" class="action-row primary" id="btn-s3-save">保存图床配置</button>
-            <button type="button" class="action-row" id="btn-s3-test">测试上传连接</button>
+            <button type="submit" class="action-row primary" id="btn-photo-repo-save">保存照片库配置</button>
+            <button type="button" class="action-row" id="btn-photo-repo-test">测试上传连接</button>
           </div>
-          <p class="form-note" id="s3-form-feedback"></p>
+          <p class="form-note" id="photo-repo-feedback"></p>
         </form>
 
         <div class="section-row" style="margin-top:12px">
@@ -240,7 +220,7 @@
             <li>之后从桌面全屏打开，没网也能查看已同步的手记。</li>
           </ol>
         </div>
-        <p class="form-note" style="text-align:center;margin-top:16px;opacity:0.65">手记 PWA · v55</p>
+        <p class="form-note" style="text-align:center;margin-top:16px;opacity:0.65">手记 PWA · v56</p>
       </section>
     </main>
 

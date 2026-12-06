@@ -15,14 +15,14 @@ import {
   renderAiMarkdown,
 } from './ai.js';
 import {
-  S3_PRESETS,
-  getPhotoStorageConfig,
-  savePhotoStorageConfig,
-  isPhotoStorageConfigured,
+  getPhotoRepoConfig,
+  savePhotoRepoConfig,
+  isPhotoRepoConfigured,
   resolvePhotoUrl,
   uploadDiaryPhoto,
   deleteDiaryPhoto,
-  testPhotoStorageConnection,
+  testPhotoRepoConnection,
+  clearPhotoCache,
 } from './storage.js';
 
 const STORAGE_KEYS = {
@@ -297,12 +297,13 @@ function hydratePhotoGrid(container, dateStr, { editable = false, onChanged } = 
   if (!container) return;
   const photos = getDayPhotos(dateStr);
   if (!photos.length) return;
+  const fallbackToken = getGithubConfig().token || '';
 
   container.querySelectorAll('.note-photo-img').forEach(async (img, idx) => {
     const p = photos[idx];
     if (!p) return;
     try {
-      const url = await resolvePhotoUrl(p);
+      const url = await resolvePhotoUrl(p, { fallbackToken });
       if (url) {
         img.src = url;
         img.dataset.resolvedUrl = url;
@@ -331,7 +332,7 @@ function hydratePhotoGrid(container, dateStr, { editable = false, onChanged } = 
         saveDayPhotos(dateStr, list);
         updateArchiveBadge();
         if (onChanged) onChanged();
-        if (removed?.key) deleteDiaryPhoto(removed.key);
+        if (removed?.key) deleteDiaryPhoto(removed.key, { fallbackToken });
         pushNoteToGithub(dateStr, { silent: true });
         showToast('已删除配图');
       });
@@ -342,8 +343,9 @@ function hydratePhotoGrid(container, dateStr, { editable = false, onChanged } = 
 async function handlePhotoFilesUpload(dateStr, files, { onDone } = {}) {
   const arr = Array.from(files || []).filter((f) => f && f.type.startsWith('image/'));
   if (!arr.length) return;
-  if (!isPhotoStorageConfigured()) {
-    showToast('请先在「设置 → 云相册存储」配置免费图床', 3000);
+  const fallbackToken = getGithubConfig().token || '';
+  if (!isPhotoRepoConfigured(getPhotoRepoConfig(), fallbackToken)) {
+    showToast('请先在「设置 → 独立照片仓库」填好照片库名', 3000);
     state.settingsOrigin = {
       view: state.activeView,
       bookYm: state.openBookYm,
@@ -365,7 +367,7 @@ async function handlePhotoFilesUpload(dateStr, files, { onDone } = {}) {
   for (let i = 0; i < batch.length; i++) {
     showToast(`正在压缩并上传第 ${i + 1}/${batch.length} 张…`, 4000);
     try {
-      const meta = await uploadDiaryPhoto(dateStr, batch[i]);
+      const meta = await uploadDiaryPhoto(dateStr, batch[i], { fallbackToken });
       existing.push(meta);
       saveDayPhotos(dateStr, existing);
       uploaded++;
@@ -382,7 +384,7 @@ async function handlePhotoFilesUpload(dateStr, files, { onDone } = {}) {
     if (res.ok) {
       showToast(`已上传 ${uploaded} 张配图并同步索引`);
     } else {
-      showToast(`已上传 ${uploaded} 张配图到云端`);
+      showToast(`已上传 ${uploaded} 张配图到照片库`);
     }
   }
 }
@@ -3668,7 +3670,8 @@ function initEvents() {
       });
       state.dayCache.clear();
       await diaryDb.clear();
-      showToast('已清除本地数据库缓存');
+      await clearPhotoCache();
+      showToast('已清除本地日记与照片缓存');
     });
   }
 
@@ -3746,76 +3749,39 @@ function initEvents() {
     }
   });
 
-  // S3-Compatible Free Photo Storage Settings
-  const syncS3FormUI = (s3Cfg) => {
-    const presetMeta = S3_PRESETS[s3Cfg.preset] || S3_PRESETS.custom;
-    if ($('input-s3-endpoint')) $('input-s3-endpoint').value = s3Cfg.endpoint || '';
-    if ($('input-s3-region')) $('input-s3-region').value = s3Cfg.region || '';
-    if ($('input-s3-bucket')) $('input-s3-bucket').value = s3Cfg.bucket || '';
-    if ($('input-s3-ak')) $('input-s3-ak').value = s3Cfg.accessKey || '';
-    if ($('input-s3-sk')) $('input-s3-sk').value = s3Cfg.secretKey || '';
-    if ($('input-s3-public')) $('input-s3-public').value = s3Cfg.publicUrl || '';
-    if ($('s3-preset-hint')) $('s3-preset-hint').textContent = presetMeta.hint || '';
-    document.querySelectorAll('#s3-preset-chips .preset-chip').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.s3Preset === s3Cfg.preset);
-    });
-  };
+  // Dedicated GitHub Photo Repo Settings
+  const initPhotoCfg = getPhotoRepoConfig();
+  if ($('input-photo-repo')) $('input-photo-repo').value = initPhotoCfg.repo || '';
+  if ($('input-photo-branch')) $('input-photo-branch').value = initPhotoCfg.branch || 'main';
+  if ($('input-photo-token')) $('input-photo-token').value = initPhotoCfg.token || '';
 
-  let draftS3Cfg = getPhotoStorageConfig();
-  syncS3FormUI(draftS3Cfg);
-
-  document.querySelectorAll('#s3-preset-chips .preset-chip').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const pKey = btn.dataset.s3Preset;
-      const preset = S3_PRESETS[pKey];
-      if (!preset) return;
-      draftS3Cfg = {
-        ...draftS3Cfg,
-        preset: pKey,
-        endpoint: preset.endpoint || (pKey === 'custom' ? '' : draftS3Cfg.endpoint),
-        region: preset.region || draftS3Cfg.region,
-        pathStyle: preset.pathStyle,
-      };
-      syncS3FormUI(draftS3Cfg);
-    });
+  const readPhotoRepoForm = () => ({
+    repo: ($('input-photo-repo')?.value || '').trim(),
+    branch: ($('input-photo-branch')?.value || 'main').trim() || 'main',
+    token: ($('input-photo-token')?.value || '').trim(),
   });
 
-  const readS3FormValues = () => {
-    const preset = S3_PRESETS[draftS3Cfg.preset] || S3_PRESETS.custom;
-    return {
-      preset: draftS3Cfg.preset,
-      endpoint: ($('input-s3-endpoint')?.value || '').trim(),
-      region: ($('input-s3-region')?.value || '').trim() || 'auto',
-      bucket: ($('input-s3-bucket')?.value || '').trim(),
-      accessKey: ($('input-s3-ak')?.value || '').trim(),
-      secretKey: ($('input-s3-sk')?.value || '').trim(),
-      publicUrl: ($('input-s3-public')?.value || '').trim(),
-      pathStyle: preset.pathStyle,
-    };
-  };
-
-  $('photo-storage-form')?.addEventListener('submit', (e) => {
+  $('photo-repo-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
-    const next = readS3FormValues();
-    savePhotoStorageConfig(next);
-    draftS3Cfg = next;
-    $('s3-form-feedback').textContent = isPhotoStorageConfigured(next)
-      ? '已保存！现在可以在任意手记的「我的补记」或空白天生活随笔里点 📷 配图啦。'
-      : '已保存，但请补全 Endpoint、Bucket、Access Key 和 Secret Key。';
-    showToast('云相册配置已保存');
+    const next = readPhotoRepoForm();
+    savePhotoRepoConfig(next);
+    const fbTok = getGithubConfig().token || '';
+    $('photo-repo-feedback').textContent = isPhotoRepoConfigured(next, fbTok)
+      ? `已保存（${next.repo}），现在可以在任意手记或生活随笔里直接 📷 配图啦！`
+      : '已保存，但请补全照片仓库名（如 yexiuy/my-ai-photos）及 Token。';
+    showToast('照片库配置已保存');
   });
 
-  $('btn-s3-test')?.addEventListener('click', async () => {
-    const next = readS3FormValues();
-    savePhotoStorageConfig(next);
-    draftS3Cfg = next;
-    $('s3-form-feedback').textContent = '正在测试云存储上传权限与 CORS…';
+  $('btn-photo-repo-test')?.addEventListener('click', async () => {
+    const next = readPhotoRepoForm();
+    savePhotoRepoConfig(next);
+    $('photo-repo-feedback').textContent = '正在测试照片库上传权限…';
     try {
-      await testPhotoStorageConnection(next);
-      $('s3-form-feedback').textContent = '✅ 连接与上传测试通过！可以直接在手记里传照片了。';
-      showToast('云相册连接成功');
+      const repoName = await testPhotoRepoConnection(next, getGithubConfig().token || '');
+      $('photo-repo-feedback').textContent = `✅ 连接成功！${repoName} 可正常读写照片。`;
+      showToast('照片库连接成功');
     } catch (err) {
-      $('s3-form-feedback').textContent = `❌ ${err.message}`;
+      $('photo-repo-feedback').textContent = `❌ ${err.message}`;
     }
   });
 

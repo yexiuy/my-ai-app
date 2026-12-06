@@ -1,66 +1,29 @@
 /**
- * Pure Client-Side S3-Compatible Photo Storage Engine (Zero Backend, Zero Deps)
- * Uses native Web Crypto API (HMAC-SHA256 / AWS Signature V4 Query-String Presigning)
- * Supports: Backblaze B2 (10GB free, no card), Qiniu Kodo (10GB free CN), Cloudflare R2 (10GB free),
- *           Tencent COS, and any S3-compatible bucket.
- *
- * Private-by-default: even without a public domain, photos render securely via short-lived
- * client-side SigV4 Presigned GET URLs!
+ * Dedicated Private GitHub Photo Repository + IndexedDB LRU Cache (Zero Backend, Zero Deps)
+ * - Compresses mobile photos client-side to ~100KB WebP (1280px max side)
+ * - Uploads directly to a separate private GitHub repo (e.g. yexiuy/my-ai-photos)
+ *   so the text diary repo stays tiny and fast forever
+ * - Caches fetched/uploaded photo Blobs in IndexedDB (auto-capped at 150 most recently viewed photos)
+ *   for 0ms offline-capable instant rendering on revisit
  */
 
-export const STORAGE_CFG_KEY = 'my_ai_diary_photo_s3_v1';
+export const PHOTO_REPO_CFG_KEY = 'my_ai_diary_photo_repo_v1';
 
-export const S3_PRESETS = {
-  b2: {
-    label: 'Backblaze B2（免绑卡10G）',
-    endpoint: 'https://s3.us-west-004.backblazeb2.com',
-    region: 'us-west-004',
-    pathStyle: true,
-    hint: '注册 Backblaze B2 → 创建 Private Bucket → App Keys 生成密钥 → Bucket Settings 里开启 CORS（允许本域名 PUT/GET/DELETE）。免绑卡永久 10 GB 免费。',
-  },
-  qiniu: {
-    label: '七牛云（国内10G）',
-    endpoint: 'https://s3.cn-east-1.qiniucs.com',
-    region: 'cn-east-1',
-    pathStyle: true,
-    hint: '七牛云实名免费 10 GB：新建私有空间 → 记下区域对应的 S3 Endpoint（华东 cn-east-1 / 华南 cn-south-1 / 华北 cn-north-1）→ 空间设置里开启跨域 CORS → 填入 AK/SK。留空公开域名即可免买域名私密看图！',
-  },
-  r2: {
-    label: 'Cloudflare R2（10G免流量）',
-    endpoint: 'https://<你的AccountID>.r2.cloudflarestorage.com',
-    region: 'auto',
-    pathStyle: true,
-    hint: 'Cloudflare 侧栏 R2 → 新建 Bucket → 管理 R2 API 令牌创建读写 Key → 在 Bucket 的 Settings 里粘贴 CORS 规则。永久免费 10 GB 且不限下载流量。',
-  },
-  cos: {
-    label: '腾讯云 COS',
-    endpoint: 'https://cos.ap-guangzhou.myqcloud.com',
-    region: 'ap-guangzhou',
-    pathStyle: false,
-    hint: '腾讯云 COS 创建私有存储桶 → 安全管理开启跨域 CORS → 访问管理获取 SecretId / SecretKey，Bucket 填「桶名-APPID」。',
-  },
-  custom: {
-    label: '自定义 S3',
-    endpoint: '',
-    region: 'us-east-1',
-    pathStyle: true,
-    hint: '支持任意兼容 AWS S3 Signature V4 的对象存储服务（MinIO / 阿里云 / AWS S3 等）。',
-  },
-};
+const PHOTO_IDB_NAME = 'my-ai-diary-photos-idb';
+const PHOTO_IDB_STORE = 'blobs';
+const MAX_CACHED_PHOTOS = 150;
 
-export function getPhotoStorageConfig() {
+let photoIdbPromise = null;
+const objectUrlCache = new Map();
+
+export function getPhotoRepoConfig() {
   const defaults = {
-    preset: 'b2',
-    endpoint: S3_PRESETS.b2.endpoint,
-    region: S3_PRESETS.b2.region,
-    bucket: '',
-    accessKey: '',
-    secretKey: '',
-    publicUrl: '',
-    pathStyle: true,
+    repo: '',
+    branch: 'main',
+    token: '',
   };
   try {
-    const raw = localStorage.getItem(STORAGE_CFG_KEY);
+    const raw = localStorage.getItem(PHOTO_REPO_CFG_KEY);
     if (!raw) return defaults;
     return { ...defaults, ...JSON.parse(raw) };
   } catch {
@@ -68,143 +31,176 @@ export function getPhotoStorageConfig() {
   }
 }
 
-export function savePhotoStorageConfig(cfg) {
-  localStorage.setItem(STORAGE_CFG_KEY, JSON.stringify(cfg));
+export function savePhotoRepoConfig(cfg) {
+  localStorage.setItem(PHOTO_REPO_CFG_KEY, JSON.stringify(cfg));
 }
 
-export function isPhotoStorageConfigured(cfg = getPhotoStorageConfig()) {
-  return Boolean(
-    cfg.endpoint?.trim() &&
-      !cfg.endpoint.includes('<') &&
-      cfg.bucket?.trim() &&
-      cfg.accessKey?.trim() &&
-      cfg.secretKey?.trim()
-  );
+function resolveEffectiveRepoCfg(cfg = getPhotoRepoConfig(), fallbackToken = '') {
+  const cleanRepo = String(cfg.repo || '')
+    .trim()
+    .replace(/^https?:\/\/github\.com\//, '')
+    .replace(/\.git$/, '')
+    .replace(/^\/+|\/+$/g, '');
+  const branch = String(cfg.branch || 'main').trim() || 'main';
+  const token = String(cfg.token || fallbackToken || '').trim();
+  return { cleanRepo, branch, token };
+}
+
+export function isPhotoRepoConfigured(cfg = getPhotoRepoConfig(), fallbackToken = '') {
+  const { cleanRepo, token } = resolveEffectiveRepoCfg(cfg, fallbackToken);
+  return Boolean(cleanRepo && cleanRepo.includes('/') && token);
 }
 
 /* ===========================
-   AWS SIGNATURE V4 (WEB CRYPTO)
+   INDEXEDDB LRU PHOTO CACHE (MAX 150 BLOBS)
    =========================== */
 
-const enc = new TextEncoder();
+function openPhotoDb() {
+  if (photoIdbPromise) return photoIdbPromise;
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  photoIdbPromise = new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(PHOTO_IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(PHOTO_IDB_STORE)) {
+          db.createObjectStore(PHOTO_IDB_STORE, { keyPath: 'key' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+  return photoIdbPromise;
+}
 
-function toHex(buf) {
+async function getCachedBlob(key) {
+  const db = await openPhotoDb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(PHOTO_IDB_STORE, 'readwrite');
+      const store = tx.objectStore(PHOTO_IDB_STORE);
+      const req = store.get(key);
+      req.onsuccess = () => {
+        const rec = req.result;
+        if (rec?.blob) {
+          // Touch lastUsed for LRU ordering
+          try {
+            store.put({ key, blob: rec.blob, lastUsed: Date.now() });
+          } catch {}
+          resolve(rec.blob);
+        } else {
+          resolve(null);
+        }
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function pruneOldPhotoCache(db) {
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(PHOTO_IDB_STORE, 'readwrite');
+      const store = tx.objectStore(PHOTO_IDB_STORE);
+      const req = store.getAll();
+      req.onsuccess = () => {
+        const all = req.result || [];
+        if (all.length > MAX_CACHED_PHOTOS) {
+          all.sort((a, b) => (a.lastUsed || 0) - (b.lastUsed || 0));
+          const toDrop = all.slice(0, all.length - MAX_CACHED_PHOTOS);
+          for (const item of toDrop) {
+            store.delete(item.key);
+            const oldUrl = objectUrlCache.get(item.key);
+            if (oldUrl) {
+              URL.revokeObjectURL(oldUrl);
+              objectUrlCache.delete(item.key);
+            }
+          }
+        }
+        resolve();
+      };
+      req.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+async function putCachedBlob(key, blob) {
+  const db = await openPhotoDb();
+  if (!db) return;
+  await new Promise((resolve) => {
+    try {
+      const tx = db.transaction(PHOTO_IDB_STORE, 'readwrite');
+      tx.objectStore(PHOTO_IDB_STORE).put({ key, blob, lastUsed: Date.now() });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+  await pruneOldPhotoCache(db);
+}
+
+async function deleteCachedBlob(key) {
+  const oldUrl = objectUrlCache.get(key);
+  if (oldUrl) {
+    URL.revokeObjectURL(oldUrl);
+    objectUrlCache.delete(key);
+  }
+  const db = await openPhotoDb();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(PHOTO_IDB_STORE, 'readwrite');
+      tx.objectStore(PHOTO_IDB_STORE).delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+export async function clearPhotoCache() {
+  for (const url of objectUrlCache.values()) {
+    URL.revokeObjectURL(url);
+  }
+  objectUrlCache.clear();
+  const db = await openPhotoDb();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(PHOTO_IDB_STORE, 'readwrite');
+      tx.objectStore(PHOTO_IDB_STORE).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+/* ===========================
+   CLIENT-SIDE WEBP COMPRESSION
+   =========================== */
+
+async function blobToBase64(blob) {
+  const buf = await blob.arrayBuffer();
   const bytes = new Uint8Array(buf);
-  let out = '';
-  for (let i = 0; i < bytes.length; i++) {
-    out += bytes[i].toString(16).padStart(2, '0');
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
   }
-  return out;
+  return btoa(binary);
 }
-
-async function sha256Hex(str) {
-  const hash = await crypto.subtle.digest('SHA-256', enc.encode(str));
-  return toHex(hash);
-}
-
-async function hmacSha256(keyData, msg) {
-  const rawKey = typeof keyData === 'string' ? enc.encode(keyData) : keyData;
-  const cryptoKey = await crypto.subtle.importKey(
-    'raw',
-    rawKey,
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign']
-  );
-  return crypto.subtle.sign('HMAC', cryptoKey, enc.encode(msg));
-}
-
-function encodeRfc3986(str) {
-  return encodeURIComponent(str).replace(/[!'()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
-}
-
-function buildObjectTarget(cfg, objectKey) {
-  const cleanEndpoint = String(cfg.endpoint || '').trim().replace(/\/+$/, '');
-  const cleanBucket = String(cfg.bucket || '').trim();
-  const cleanKey = String(objectKey || '').replace(/^\/+/, '');
-  const parsed = new URL(cleanEndpoint);
-
-  const encodedKeyPath = cleanKey
-    .split('/')
-    .map((seg) => encodeRfc3986(seg))
-    .join('/');
-
-  const usePathStyle = cfg.pathStyle !== false && cfg.preset !== 'cos';
-  let host;
-  let canonicalUri;
-  let baseUrl;
-
-  if (usePathStyle) {
-    host = parsed.host;
-    canonicalUri = `/${encodeRfc3986(cleanBucket)}/${encodedKeyPath}`;
-    baseUrl = `${parsed.protocol}//${host}${canonicalUri}`;
-  } else {
-    host = parsed.host.startsWith(`${cleanBucket}.`) ? parsed.host : `${cleanBucket}.${parsed.host}`;
-    canonicalUri = `/${encodedKeyPath}`;
-    baseUrl = `${parsed.protocol}//${host}${canonicalUri}`;
-  }
-
-  return { host, canonicalUri, baseUrl };
-}
-
-/**
- * Create an AWS Signature V4 Query-String Presigned URL (works for GET / PUT / DELETE).
- */
-export async function presignS3Url({ method = 'GET', key, expires = 3600, cfg = getPhotoStorageConfig() }) {
-  if (!isPhotoStorageConfigured(cfg)) {
-    throw new Error('请先在「设置 → 云相册存储」中完成图床配置');
-  }
-
-  const region = (cfg.region || 'auto').trim();
-  const service = 's3';
-  const now = new Date();
-  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
-  const dateStamp = amzDate.slice(0, 8);
-  const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
-
-  const { host, canonicalUri, baseUrl } = buildObjectTarget(cfg, key);
-
-  const queryParams = [
-    ['X-Amz-Algorithm', 'AWS4-HMAC-SHA256'],
-    ['X-Amz-Credential', `${cfg.accessKey.trim()}/${credentialScope}`],
-    ['X-Amz-Date', amzDate],
-    ['X-Amz-Expires', String(expires)],
-    ['X-Amz-SignedHeaders', 'host'],
-  ].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-
-  const canonicalQueryString = queryParams
-    .map(([k, v]) => `${encodeRfc3986(k)}=${encodeRfc3986(v)}`)
-    .join('&');
-
-  const canonicalHeaders = `host:${host}\n`;
-  const canonicalRequest = [
-    method.toUpperCase(),
-    canonicalUri,
-    canonicalQueryString,
-    canonicalHeaders,
-    'host',
-    'UNSIGNED-PAYLOAD',
-  ].join('\n');
-
-  const stringToSign = [
-    'AWS4-HMAC-SHA256',
-    amzDate,
-    credentialScope,
-    await sha256Hex(canonicalRequest),
-  ].join('\n');
-
-  const kDate = await hmacSha256(`AWS4${cfg.secretKey.trim()}`, dateStamp);
-  const kRegion = await hmacSha256(kDate, region);
-  const kService = await hmacSha256(kRegion, service);
-  const kSigning = await hmacSha256(kService, 'aws4_request');
-  const signature = toHex(await hmacSha256(kSigning, stringToSign));
-
-  return `${baseUrl}?${canonicalQueryString}&X-Amz-Signature=${signature}`;
-}
-
-/* ===========================
-   IMAGE COMPRESSION + UPLOAD / DISPLAY / DELETE
-   =========================== */
 
 export async function compressPhotoToWebP(file, { maxSide = 1280, quality = 0.82 } = {}) {
   const imgUrl = URL.createObjectURL(file);
@@ -227,8 +223,7 @@ export async function compressPhotoToWebP(file, { maxSide = 1280, quality = 0.82
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(img, 0, 0, w, h);
+    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
 
     let mime = 'image/webp';
     let blob = await new Promise((resolve) => canvas.toBlob(resolve, mime, quality));
@@ -251,105 +246,196 @@ export async function compressPhotoToWebP(file, { maxSide = 1280, quality = 0.82
   }
 }
 
-// In-memory cache of resolved photo URLs (valid for 50 minutes)
-const resolvedUrlCache = new Map();
+/* ===========================
+   GITHUB DEDICATED PHOTO REPO API
+   =========================== */
 
-export async function resolvePhotoUrl(photoItem, cfg = getPhotoStorageConfig()) {
+export async function resolvePhotoUrl(photoItem, { cfg = getPhotoRepoConfig(), fallbackToken = '' } = {}) {
   if (!photoItem) return '';
   if (typeof photoItem === 'string') return photoItem;
-  if (photoItem.url && !photoItem.key) return photoItem.url;
   const key = photoItem.key;
   if (!key) return '';
 
-  const pubBase = String(cfg.publicUrl || '').trim().replace(/\/+$/, '');
-  if (pubBase) {
-    return `${pubBase}/${key.replace(/^\/+/, '')}`;
+  // 1. Instant memory ObjectURL hit
+  if (objectUrlCache.has(key)) {
+    return objectUrlCache.get(key);
   }
 
-  const cached = resolvedUrlCache.get(key);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.url;
+  // 2. Fast IndexedDB local hit (~1-2ms, works offline!)
+  const cachedBlob = await getCachedBlob(key);
+  if (cachedBlob) {
+    const url = URL.createObjectURL(cachedBlob);
+    objectUrlCache.set(key, url);
+    return url;
   }
 
-  if (!isPhotoStorageConfigured(cfg)) return '';
-  const signed = await presignS3Url({ method: 'GET', key, expires: 3600, cfg });
-  resolvedUrlCache.set(key, { url: signed, expiresAt: Date.now() + 50 * 60 * 1000 });
-  return signed;
+  // 3. Fetch raw binary from dedicated private GitHub photo repo
+  const { cleanRepo, branch, token } = resolveEffectiveRepoCfg(cfg, fallbackToken);
+  if (!cleanRepo || !token) return '';
+
+  const apiUrl = `https://api.github.com/repos/${cleanRepo}/contents/${key}?ref=${encodeURIComponent(branch)}`;
+  const res = await fetch(apiUrl, {
+    headers: {
+      Accept: 'application/vnd.github.raw',
+      Authorization: `Bearer ${token}`,
+      'X-GitHub-Api-Version': '2022-11-28',
+    },
+  });
+  if (!res.ok) return '';
+
+  const blob = await res.blob();
+  await putCachedBlob(key, blob);
+  const url = URL.createObjectURL(blob);
+  objectUrlCache.set(key, url);
+  return url;
 }
 
-export async function uploadDiaryPhoto(dateStr, file, cfg = getPhotoStorageConfig()) {
-  if (!isPhotoStorageConfigured(cfg)) {
-    throw new Error('请先在「设置 → 云相册存储」中填好图床信息');
+export async function uploadDiaryPhoto(dateStr, file, { cfg = getPhotoRepoConfig(), fallbackToken = '' } = {}) {
+  const { cleanRepo, branch, token } = resolveEffectiveRepoCfg(cfg, fallbackToken);
+  if (!cleanRepo || !cleanRepo.includes('/') || !token) {
+    throw new Error('请先在「设置 → 独立照片仓库」中填好照片库名（如 yexiuy/my-ai-photos）');
   }
 
   const compressed = await compressPhotoToWebP(file);
   const rand = Math.random().toString(36).slice(2, 8);
   const ym = String(dateStr || '2026-12-01').slice(0, 7);
-  const key = `diary-photos/${ym}/${dateStr}_${Date.now()}_${rand}.${compressed.ext}`;
+  const key = `photos/${ym}/${dateStr}_${Date.now()}_${rand}.${compressed.ext}`;
+  const contentB64 = await blobToBase64(compressed.blob);
 
-  const putUrl = await presignS3Url({ method: 'PUT', key, expires: 300, cfg });
-  let res;
-  try {
-    res = await fetch(putUrl, {
-      method: 'PUT',
-      headers: { 'Content-Type': compressed.mime },
-      body: compressed.blob,
-    });
-  } catch (err) {
-    throw new Error(`上传失败（请检查存储桶 CORS 跨域设置或网络）：${err.message}`);
-  }
+  const apiUrl = `https://api.github.com/repos/${cleanRepo}/contents/${key}`;
+  const res = await fetch(apiUrl, {
+    method: 'PUT',
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      'X-GitHub-Api-Version': '2022-11-28',
+    },
+    body: JSON.stringify({
+      message: `photo: add ${dateStr}`,
+      content: contentB64,
+      branch,
+    }),
+  });
 
   if (!res.ok) {
+    if (res.status === 404) {
+      throw new Error(`找不到仓库 ${cleanRepo}，或 Token 未授权该仓库`);
+    }
+    if (res.status === 403) {
+      throw new Error('Token 权限不足，请为照片库开启 Contents 读写权限');
+    }
     const errText = await res.text().catch(() => '');
-    throw new Error(`图床返回 ${res.status}：${errText.slice(0, 120)}`);
+    throw new Error(`上传失败 (${res.status})：${errText.slice(0, 100)}`);
   }
 
-  const photoObj = {
+  // Immediately cache locally in IndexedDB + memory for 0ms display!
+  await putCachedBlob(key, compressed.blob);
+  const url = URL.createObjectURL(compressed.blob);
+  objectUrlCache.set(key, url);
+
+  return {
     key,
     w: compressed.width,
     h: compressed.height,
     sizeKb: compressed.sizeKb,
     uploadedAt: new Date().toISOString(),
   };
-
-  // Pre-warm local URL cache immediately with a blob URL for 0ms instant preview!
-  const localBlobUrl = URL.createObjectURL(compressed.blob);
-  resolvedUrlCache.set(key, { url: localBlobUrl, expiresAt: Date.now() + 50 * 60 * 1000 });
-  return photoObj;
 }
 
-export async function deleteDiaryPhoto(key, cfg = getPhotoStorageConfig()) {
-  if (!key || !isPhotoStorageConfigured(cfg)) return;
+export async function deleteDiaryPhoto(key, { cfg = getPhotoRepoConfig(), fallbackToken = '' } = {}) {
+  if (!key) return;
+  await deleteCachedBlob(key);
+
+  const { cleanRepo, branch, token } = resolveEffectiveRepoCfg(cfg, fallbackToken);
+  if (!cleanRepo || !token) return;
+
   try {
-    const delUrl = await presignS3Url({ method: 'DELETE', key, expires: 120, cfg });
-    await fetch(delUrl, { method: 'DELETE' });
-    resolvedUrlCache.delete(key);
+    const apiUrl = `https://api.github.com/repos/${cleanRepo}/contents/${key}?ref=${encodeURIComponent(branch)}`;
+    const metaRes = await fetch(apiUrl, {
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${token}`,
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+      cache: 'no-store',
+    });
+    if (!metaRes.ok) return;
+    const meta = await metaRes.json();
+    if (!meta?.sha) return;
+
+    await fetch(`https://api.github.com/repos/${cleanRepo}/contents/${key}`, {
+      method: 'DELETE',
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+      body: JSON.stringify({
+        message: `photo: remove ${key.split('/').pop()}`,
+        sha: meta.sha,
+        branch,
+      }),
+    });
   } catch {
     // Best-effort remote cleanup
   }
 }
 
-export async function testPhotoStorageConnection(cfg) {
-  if (!isPhotoStorageConfigured(cfg)) {
-    throw new Error('请先补全 Endpoint、Bucket、Access Key 和 Secret Key');
+export async function testPhotoRepoConnection(cfg, fallbackToken = '') {
+  const { cleanRepo, branch, token } = resolveEffectiveRepoCfg(cfg, fallbackToken);
+  if (!cleanRepo || !cleanRepo.includes('/')) {
+    throw new Error('请填写完整仓库名，例如 yexiuy/my-ai-photos');
   }
-  const probeKey = `diary-photos/_probe_${Date.now()}.txt`;
-  const putUrl = await presignS3Url({ method: 'PUT', key: probeKey, expires: 120, cfg });
-  let putRes;
-  try {
-    putRes = await fetch(putUrl, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'text/plain' },
-      body: 'ok',
-    });
-  } catch (err) {
-    throw new Error(`无法连接或被 CORS 跨域拦截（请在云存储桶中允许本域名 PUT/GET/DELETE）：${err.message}`);
+  if (!token) {
+    throw new Error('请先在上方填写 GitHub Token，或在这里填写专用 Token');
   }
+
+  const probeKey = `photos/_probe_${Date.now()}.txt`;
+  const putRes = await fetch(`https://api.github.com/repos/${cleanRepo}/contents/${probeKey}`, {
+    method: 'PUT',
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      'X-GitHub-Api-Version': '2022-11-28',
+    },
+    body: JSON.stringify({
+      message: 'photo: connection test',
+      content: btoa('ok'),
+      branch,
+    }),
+  });
+
   if (!putRes.ok) {
+    if (putRes.status === 404) {
+      throw new Error(`找不到仓库 ${cleanRepo}，请确认已建好私有库且 Token 已勾选该仓库`);
+    }
+    if (putRes.status === 403) {
+      throw new Error('Token 缺少写入权限，请为照片库开启 Contents: Read and write');
+    }
     const txt = await putRes.text().catch(() => '');
-    throw new Error(`上传测试返回 ${putRes.status}：${txt.slice(0, 140)}`);
+    throw new Error(`GitHub 返回 ${putRes.status}：${txt.slice(0, 120)}`);
   }
-  // Clean up test probe silently
-  await deleteDiaryPhoto(probeKey, cfg);
-  return true;
+
+  const putData = await putRes.json().catch(() => null);
+  const sha = putData?.content?.sha;
+  if (sha) {
+    await fetch(`https://api.github.com/repos/${cleanRepo}/contents/${probeKey}`, {
+      method: 'DELETE',
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+      body: JSON.stringify({
+        message: 'photo: cleanup test',
+        sha,
+        branch,
+      }),
+    }).catch(() => {});
+  }
+  return cleanRepo;
 }
