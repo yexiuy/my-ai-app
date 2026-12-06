@@ -53,6 +53,7 @@ const state = {
   aiDraft: '',
   aiBusy: false,
   aiAbort: null,
+  aiKbSettled: false,
   selectedDonutCat: null,
   swipeEnterDir: 0,
   returnTarget: null,
@@ -1582,10 +1583,12 @@ function getLatestSubstantialYm() {
 
 function scrollChatToBottom(force = false) {
   if (state.activeView !== 'ai') return;
-  const distFromBottom = document.documentElement.scrollHeight - window.scrollY - window.innerHeight;
+  const stage = document.querySelector('.imsg-stage');
+  if (!stage) return;
+  const distFromBottom = stage.scrollHeight - stage.scrollTop - stage.clientHeight;
   if (force || distFromBottom < 180) {
     requestAnimationFrame(() => {
-      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: force ? 'smooth' : 'auto' });
+      stage.scrollTop = stage.scrollHeight;
     });
   }
 }
@@ -1724,8 +1727,16 @@ function renderAiHub() {
   });
 
   const input = $('ai-chat-input');
+  const stageEl = canvas.querySelector('.imsg-stage');
+  stageEl?.addEventListener('click', (e) => {
+    if (document.body.classList.contains('keyboard-open') && !e.target.closest('button, a')) {
+      dismissKeyboardMode();
+    }
+  });
+
   if (input) {
     let blurTimer = null;
+    let settleTimer = null;
     if (state.aiDraft) {
       input.value = state.aiDraft;
       input.style.height = 'auto';
@@ -1733,23 +1744,23 @@ function renderAiHub() {
     }
     input.addEventListener('focus', () => {
       clearTimeout(blurTimer);
+      clearTimeout(settleTimer);
+      state.aiKbSettled = false;
       document.body.classList.add('keyboard-open');
-      syncKeyboardOffset();
-      setTimeout(() => {
-        syncKeyboardOffset();
+      syncAiViewport();
+      scrollChatToBottom(true);
+      settleTimer = setTimeout(() => {
+        state.aiKbSettled = true;
+        syncAiViewport();
         scrollChatToBottom(true);
-      }, 120);
-      setTimeout(() => {
-        syncKeyboardOffset();
-        scrollChatToBottom(false);
-      }, 320);
+      }, 260);
     });
     input.addEventListener('blur', () => {
       clearTimeout(blurTimer);
+      clearTimeout(settleTimer);
       blurTimer = setTimeout(() => {
         if (document.activeElement !== $('ai-chat-input')) {
-          document.body.classList.remove('keyboard-open');
-          document.documentElement.style.setProperty('--kb-offset', '0px');
+          dismissKeyboardMode();
         }
       }, 150);
     });
@@ -1765,6 +1776,11 @@ function renderAiHub() {
       }
     });
   }
+
+  requestAnimationFrame(() => {
+    syncAiViewport();
+    if (state.aiChat.length > 0) scrollChatToBottom(true);
+  });
 
   const sendBtn = $('ai-send-btn');
   sendBtn?.addEventListener('pointerdown', (e) => {
@@ -2509,31 +2525,72 @@ function renderStats() {
 }
 
 /* ===========================
-   MOBILE KEYBOARD VIEWPORT SYNC
+   MOBILE KEYBOARD VIEWPORT SYNC (FLEX SHELL)
    =========================== */
+let maxSeenViewportH = window.visualViewport?.height || window.innerHeight;
+let kbWasShrunk = false;
+
 function dismissKeyboardMode() {
+  state.aiKbSettled = false;
+  kbWasShrunk = false;
   document.body.classList.remove('keyboard-open');
-  document.documentElement.style.setProperty('--kb-offset', '0px');
   if (document.activeElement?.id === 'ai-chat-input') {
     document.activeElement.blur();
   }
+  syncAiViewport();
 }
 
-function syncKeyboardOffset() {
+function syncAiViewport() {
+  if (state.activeView !== 'ai') return;
   const vv = window.visualViewport;
-  if (!vv) return;
-  const kb = Math.max(0, Math.round(window.innerHeight - (vv.height + vv.offsetTop)));
-  document.documentElement.style.setProperty('--kb-offset', `${kb}px`);
-  if (document.body.classList.contains('keyboard-open') && kb > 60) {
+  const vvH = vv ? vv.height : window.innerHeight;
+  const vvTop = vv ? vv.offsetTop : 0;
+  const kbOpen = document.body.classList.contains('keyboard-open');
+
+  if (!kbOpen && vvH > maxSeenViewportH) {
+    maxSeenViewportH = vvH;
+  }
+
+  const shrunk = maxSeenViewportH - vvH;
+  if (kbOpen && shrunk >= 80) {
+    kbWasShrunk = true;
+  } else if (kbOpen && kbWasShrunk && shrunk < 40) {
+    // Hardware/soft keyboard was dismissed without firing blur
+    dismissKeyboardMode();
+    return;
+  }
+
+  const topbarH = Math.ceil(document.querySelector('.topbar')?.getBoundingClientRect().height || 54);
+  const bottomBarEl = document.querySelector('.bottom-bar');
+  const bottomBarH = bottomBarEl ? Math.ceil(bottomBarEl.offsetHeight || 56) : 56;
+  const bottomOffset = bottomBarEl ? parseFloat(getComputedStyle(bottomBarEl).bottom) || 10 : 10;
+  const bottomGap = kbOpen ? 4 : Math.ceil(bottomBarH + bottomOffset + 8);
+
+  let availH = Math.round(vvH - topbarH - bottomGap);
+
+  // Bulletproof fallback for Android standalone PWAs / WebViews that overlay the keyboard
+  // without shrinking visualViewport.height or window.innerHeight at all:
+  const isTouch = window.matchMedia?.('(pointer: coarse)').matches;
+  if (kbOpen && isTouch && state.aiKbSettled && shrunk < 80) {
+    availH = Math.round(vvH * 0.52 - topbarH);
+  }
+
+  availH = Math.max(170, availH);
+  document.documentElement.style.setProperty('--ai-top', `${Math.round(vvTop + topbarH)}px`);
+  document.documentElement.style.setProperty('--ai-height', `${availH}px`);
+
+  if (kbOpen) {
     scrollChatToBottom(false);
   }
 }
 
 function initKeyboardViewportSync() {
   const vv = window.visualViewport;
-  if (!vv) return;
-  vv.addEventListener('resize', syncKeyboardOffset);
-  vv.addEventListener('scroll', syncKeyboardOffset);
+  if (vv) {
+    vv.addEventListener('resize', syncAiViewport);
+    vv.addEventListener('scroll', syncAiViewport);
+  }
+  window.addEventListener('resize', syncAiViewport);
 }
 
 /* ===========================
@@ -2674,6 +2731,7 @@ function switchView(viewName, { restoreScroll = false, skipScrollSave = false, p
     saveCurrentScroll();
   }
   state.activeView = viewName;
+  document.body.classList.toggle('view-ai-active', viewName === 'ai');
   document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
   $(`view-${viewName}`)?.classList.add('active');
   document.querySelectorAll('.nav-btn').forEach((btn) => {
@@ -2689,8 +2747,9 @@ function switchView(viewName, { restoreScroll = false, skipScrollSave = false, p
   }
   if (restoreScroll) {
     restoreViewScroll(viewName, state.openBookYm);
-  } else if (viewName === 'ai' && state.aiChat.length > 0) {
-    requestAnimationFrame(() => window.scrollTo({ top: document.documentElement.scrollHeight }));
+  } else if (viewName === 'ai') {
+    syncAiViewport();
+    if (state.aiChat.length > 0) scrollChatToBottom(true);
   } else {
     window.scrollTo({ top: 0 });
   }
