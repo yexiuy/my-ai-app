@@ -490,7 +490,53 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   margin-bottom: 10px;
+}
+
+.hero-top-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hero-star-btn {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.85);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 140ms var(--ease-out), background-color 150ms ease, color 150ms ease;
+}
+
+.hero-star-btn::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+.hero-star-btn:active {
+  transform: scale(0.86);
+}
+
+.hero-star-btn.starred {
+  background: rgba(255, 204, 67, 0.24);
+  color: #FFCC43;
+}
+
+[data-theme="dark"] .hero-star-btn {
+  background: rgba(14, 17, 21, 0.14);
+  color: rgba(14, 17, 21, 0.72);
+}
+
+[data-theme="dark"] .hero-star-btn.starred {
+  background: #0E1115;
+  color: #FFCC43;
 }
 
 .hero-date {
@@ -1572,24 +1618,33 @@ textarea:focus-visible {
   position: relative;
   display: grid;
   place-items: center;
-  cursor: default;
-}
-
-.cal-day.has-entry {
-  color: var(--ink);
-  font-weight: 600;
   cursor: pointer;
-  transition: transform 120ms var(--ease-out);
+  transition: transform 120ms var(--ease-out), background-color 140ms ease;
 }
 
-.cal-day.has-entry::before {
+.cal-day.cal-empty {
+  cursor: default;
+  pointer-events: none;
+}
+
+.cal-day:not(.cal-empty)::before {
   content: '';
   position: absolute;
   inset: -3px;
 }
 
-.cal-day.has-entry:active {
+.cal-day:not(.cal-empty):active {
   transform: scale(0.92);
+}
+
+.cal-day.has-entry {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.cal-day.has-note:not(.has-entry) {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .cal-day.has-entry::after {
@@ -1602,6 +1657,45 @@ textarea:focus-visible {
   bottom: 4px;
 }
 
+.cal-day.has-note::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #19CF9D;
+  position: absolute;
+  bottom: 4px;
+}
+
+[data-theme="dark"] .cal-day.has-note::after {
+  background: #FFCC43;
+}
+
+.cal-day.has-entry.has-note::after {
+  width: 9px;
+  height: 3.5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent) 0%, #19CF9D 100%);
+}
+
+[data-theme="dark"] .cal-day.has-entry.has-note::after {
+  background: linear-gradient(90deg, var(--accent) 0%, #FFCC43 100%);
+}
+
+.cal-star-mark {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 8px;
+  line-height: 1;
+  color: #E5A000;
+  pointer-events: none;
+}
+
+[data-theme="dark"] .cal-star-mark {
+  color: #FFCC43;
+}
+
 .cal-day.selected {
   background: var(--accent);
   color: var(--on-accent);
@@ -1609,7 +1703,241 @@ textarea:focus-visible {
 
 .cal-day.selected::after {
   background: var(--on-accent);
-  opacity: 0.78;
+  opacity: 0.8;
+}
+
+.cal-day.selected .cal-star-mark {
+  color: #FFCC43;
+}
+
+[data-theme="dark"] .cal-day.selected .cal-star-mark {
+  color: #0E1115;
+}
+
+.archive-pill-btn {
+  border: 0.5px solid var(--card-border);
+  background: var(--surface);
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 11.8px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 120ms var(--ease-out), background-color 140ms ease;
+}
+
+.archive-pill-btn:active {
+  transform: scale(0.95);
+}
+
+/* Standalone Life Entry Card (Blank Day Handwritten Journal) */
+.life-hero-card {
+  background: var(--surface);
+  border: 0.5px solid var(--card-border);
+  border-radius: 22px;
+  padding: 18px 18px 20px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.life-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.life-date {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.life-star-btn {
+  background: var(--surface-muted);
+  color: var(--ink-tertiary);
+}
+
+.life-star-btn.starred {
+  background: rgba(255, 204, 67, 0.22);
+  color: #D99600;
+}
+
+[data-theme="dark"] .life-star-btn {
+  background: var(--surface-muted);
+  color: var(--ink-tertiary);
+}
+
+[data-theme="dark"] .life-star-btn.starred {
+  background: rgba(255, 204, 67, 0.2);
+  color: #FFCC43;
+}
+
+.life-mood-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.life-heading {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+
+.life-sub {
+  margin: -6px 0 2px;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+}
+
+.life-mood-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.life-mood-pill {
+  border: 1px solid var(--hairline);
+  background: var(--bg);
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 120ms var(--ease-out), background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.life-mood-pill:active {
+  transform: scale(0.95);
+}
+
+.life-mood-pill.active {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+}
+
+.life-note-body {
+  margin: 2px 0 0;
+  font-size: 14.5px;
+  line-height: 1.72;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+
+.life-actions-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 0.5px solid var(--hairline);
+}
+
+/* Archive & Month Picker Dialog Extras */
+.archive-seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 3px;
+  margin-bottom: 10px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+}
+
+.archive-seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px 6px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, transform 120ms var(--ease-out);
+}
+
+.archive-seg-btn:active {
+  transform: scale(0.96);
+}
+
+.archive-seg-btn.active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.archive-item-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 5px;
+  font-size: 11px;
+  vertical-align: middle;
+}
+
+.picker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.picker-chip {
+  border: 0.5px solid var(--card-border);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  padding: 12px 13px;
+  border-radius: 14px;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: transform 120ms var(--ease-out), border-color 140ms ease;
+}
+
+.picker-chip:active {
+  transform: scale(0.97);
+}
+
+.picker-chip.primary {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+.picker-chip.full-span {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.picker-chip-title {
+  font-size: 13.8px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.picker-chip-sub {
+  font-size: 11.2px;
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ===========================

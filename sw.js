@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-ai-diary-rize-v53';
+const CACHE_NAME = 'my-ai-diary-rize-v54';
 const SHELL_ASSETS = [
   './',
   './index.html',

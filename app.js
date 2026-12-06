@@ -20,9 +20,20 @@ const STORAGE_KEYS = {
   INDEX: 'my_ai_diary_index_cache_v1',
   DAY_PREFIX: 'my_ai_diary_day_v1_',
   NOTE_PREFIX: 'my_ai_diary_note_v1_',
+  NOTE_MOOD_PREFIX: 'my_ai_diary_note_mood_v1_',
+  STAR_PREFIX: 'my_ai_diary_star_v1_',
   NOTE_META: 'my_ai_diary_note_meta_v1',
   THEME: 'my_ai_diary_theme_v1',
 };
+
+const LIFE_MOODS = [
+  { emoji: '☀️', label: '开心' },
+  { emoji: '🫧', label: '松弛' },
+  { emoji: '🍜', label: '好吃' },
+  { emoji: '✨', label: '小确幸' },
+  { emoji: '🌙', label: '放空' },
+  { emoji: '🌧️', label: '累了' },
+];
 
 const MONTH_META = {
   '01': { en: 'JAN', full: 'JANUARY', cn: '一月', bg: '#1D2432', ink: '#F4F7FC', accent: '#93C5FD', sub: 'rgba(244,247,252,0.58)', layout: 'band' },
@@ -75,6 +86,13 @@ function escapeHtml(str) {
 function formatShortDate(dateStr) {
   const [, m, d] = dateStr.split('-');
   return `${Number(m)}月${Number(d)}日`;
+}
+
+function getWeekdayLabel(dateStr) {
+  const [y, m, d] = String(dateStr || '').split('-').map(Number);
+  if (!y || !m || !d) return '';
+  const names = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  return names[new Date(y, m - 1, d).getDay()] || '';
 }
 
 function formatTokens(n) {
@@ -138,6 +156,68 @@ function saveUserNote(dateStr, text) {
   if (trimmed) localStorage.setItem(STORAGE_KEYS.NOTE_PREFIX + dateStr, trimmed);
   else localStorage.removeItem(STORAGE_KEYS.NOTE_PREFIX + dateStr);
   setNoteUpdatedAt(dateStr);
+}
+
+function getNoteMood(dateStr) {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.NOTE_MOOD_PREFIX + dateStr);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveNoteMood(dateStr, moodObj) {
+  if (moodObj && moodObj.emoji) {
+    localStorage.setItem(STORAGE_KEYS.NOTE_MOOD_PREFIX + dateStr, JSON.stringify(moodObj));
+  } else {
+    localStorage.removeItem(STORAGE_KEYS.NOTE_MOOD_PREFIX + dateStr);
+  }
+}
+
+function isDayStarred(dateStr) {
+  return localStorage.getItem(STORAGE_KEYS.STAR_PREFIX + dateStr) === '1';
+}
+
+function setDayStar(dateStr, starred) {
+  if (starred) localStorage.setItem(STORAGE_KEYS.STAR_PREFIX + dateStr, '1');
+  else localStorage.removeItem(STORAGE_KEYS.STAR_PREFIX + dateStr);
+  setNoteUpdatedAt(dateStr);
+}
+
+function getStarredDatesSet() {
+  const set = new Set();
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith(STORAGE_KEYS.STAR_PREFIX) && localStorage.getItem(k) === '1') {
+      set.add(k.slice(STORAGE_KEYS.STAR_PREFIX.length));
+    }
+  }
+  return set;
+}
+
+function getNotedDatesSet() {
+  const set = new Set();
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith(STORAGE_KEYS.NOTE_PREFIX) && (localStorage.getItem(k) || '').trim()) {
+      set.add(k.slice(STORAGE_KEYS.NOTE_PREFIX.length));
+    }
+  }
+  return set;
+}
+
+function updateArchiveBadge() {
+  const btn = $('btn-open-archive');
+  if (!btn) return;
+  const union = new Set([...getStarredDatesSet(), ...getNotedDatesSet()]);
+  btn.textContent = union.size ? `★ 收藏与补记 · ${union.size}` : '★ 收藏与补记';
+}
+
+function renderStarSvg(filled) {
+  return filled
+    ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`
+    : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
 }
 
 function utf8ToBase64(str) {
@@ -206,19 +286,23 @@ async function syncNotesFromRemote() {
       if (!item || typeof item !== 'object') continue;
       const localTs = metaMap[dt] ? Date.parse(metaMap[dt]) : 0;
       const remoteTs = item.updatedAt ? Date.parse(item.updatedAt) : 0;
-      const localText = getUserNote(dt);
-      const shouldTake = !localText || (remoteTs && remoteTs > localTs);
+      const hasLocal = Boolean(getUserNote(dt) || isDayStarred(dt));
+      const shouldTake = !hasLocal || (remoteTs && remoteTs > localTs);
       if (shouldTake) {
         if (item.text) localStorage.setItem(STORAGE_KEYS.NOTE_PREFIX + dt, item.text);
+        if (item.mood) saveNoteMood(dt, item.mood);
         if (item.reply) saveNoteReply(dt, item.reply);
+        if (typeof item.starred === 'boolean') {
+          if (item.starred) localStorage.setItem(STORAGE_KEYS.STAR_PREFIX + dt, '1');
+          else localStorage.removeItem(STORAGE_KEYS.STAR_PREFIX + dt);
+        }
         if (item.updatedAt) setNoteUpdatedAt(dt, item.updatedAt);
         if (dt === state.currentDate) changedCurrent = true;
       }
     }
-    if (changedCurrent && $('my-note-slot')) {
-      $('my-note-slot').innerHTML = renderMyNoteBlock(state.currentDate, false);
-      bindMyNoteEvents(state.currentDate);
-    }
+    updateArchiveBadge();
+    if (state.activeView === 'calendar' && !state.openBookYm) renderTopCalendar();
+    if (changedCurrent) renderTodayView();
   } catch {
     // Silent: remote notes sync is best-effort
   }
@@ -233,11 +317,19 @@ async function pushNoteToGithub(dateStr, { silent = false } = {}) {
     const remote = await fetchGithubNotesFile(cfg);
     const notes = { ...(remote?.payload?.notes || {}) };
     const text = getUserNote(dateStr);
+    const mood = getNoteMood(dateStr);
     const reply = getNoteReply(dateStr);
+    const starred = isDayStarred(dateStr);
     const nowIso = new Date().toISOString();
 
-    if (text || reply) {
-      notes[dateStr] = { text, reply, updatedAt: nowIso };
+    if (text || reply || starred) {
+      notes[dateStr] = {
+        text,
+        ...(mood ? { mood } : {}),
+        reply,
+        ...(starred ? { starred: true } : {}),
+        updatedAt: nowIso,
+      };
     } else {
       delete notes[dateStr];
     }
@@ -981,6 +1073,7 @@ function bindMyNoteEvents(dateStr) {
     const val = $('my-note-input')?.value || '';
     saveUserNote(dateStr, val);
     if (!val.trim()) saveNoteReply(dateStr, '');
+    updateArchiveBadge();
     rerender(false);
     const cfg = getGithubConfig();
     if (cfg.token && cfg.repo) {
@@ -1028,6 +1121,169 @@ function bindMyNoteEvents(dateStr) {
   });
 }
 
+function renderBlankLifeDayView(dateStr, { isEditing = null, replyStreamingText = null } = {}) {
+  const canvas = $('today-canvas');
+  if (!canvas) return;
+  const saved = getUserNote(dateStr);
+  const reply = replyStreamingText !== null ? replyStreamingText : getNoteReply(dateStr);
+  const starred = isDayStarred(dateStr);
+  const currentMood = getNoteMood(dateStr) || LIFE_MOODS[1];
+  const editing = isEditing !== null ? isEditing : !saved;
+  const weekday = getWeekdayLabel(dateStr);
+  const monthNum = (dateStr || '2026-12-01').slice(5, 7);
+
+  let selectedMood = currentMood;
+
+  const moodPillsHtml = LIFE_MOODS.map(
+    (m, i) => `
+      <button type="button" class="life-mood-pill ${m.label === currentMood.label ? 'active' : ''}" data-mood-idx="${i}">
+        ${m.emoji} ${m.label}
+      </button>
+    `
+  ).join('');
+
+  const bodyHtml = editing
+    ? `
+      <h1 class="life-heading">${saved ? '编辑生活随笔' : '这一天还没留下 AI 记录'}</h1>
+      <p class="life-sub">选个心情，随手记两句今天的生活碎片、美食或小确幸</p>
+      <div class="life-mood-row">${moodPillsHtml}</div>
+      <textarea class="my-note-textarea" id="life-note-input" rows="4" placeholder="今天发生了什么有意思的小事？">${escapeHtml(saved)}</textarea>
+      <div class="my-note-actions">
+        ${saved ? `<button type="button" class="note-btn-cancel" id="life-cancel">取消</button>` : ''}
+        <button type="button" class="note-btn-save" id="life-save">保存并同步</button>
+      </div>
+    `
+    : `
+      <p class="life-note-body">${escapeHtml(saved)}</p>
+      <div class="life-actions-bar">
+        <button type="button" class="my-note-ai-btn" id="life-ai-reply-btn" ${replyStreamingText !== null ? 'disabled' : ''}>
+          ${replyStreamingText !== null ? '正在回信…' : reply ? '✦ 换一句回信' : '✦ 让搭档回一句'}
+        </button>
+        <button type="button" class="my-note-edit-btn" id="life-edit">编辑</button>
+      </div>
+      ${
+        reply
+          ? `<div class="note-ai-reply">
+              <div class="note-ai-reply-head">
+                <img class="note-ai-reply-cat" src="./assets/cats/${monthNum}.webp?v=v3" width="22" height="22" decoding="async" alt="小猫搭档" />
+                <span>搭档回信</span>
+              </div>
+              <p class="note-ai-reply-text" id="note-ai-reply-text">${escapeHtml(reply)}</p>
+            </div>`
+          : ''
+      }
+    `;
+
+  canvas.innerHTML = `
+    ${renderDateStripHtml()}
+    <section class="life-hero-card">
+      <div class="life-hero-top">
+        <span class="life-date">${escapeHtml(formatShortDate(dateStr))} · ${escapeHtml(weekday)}</span>
+        <div class="hero-top-right">
+          <button type="button" class="hero-star-btn life-star-btn ${starred ? 'starred' : ''}" id="btn-day-star" aria-label="${starred ? '取消星标' : '星标这一天'}" aria-pressed="${starred}">
+            ${renderStarSvg(starred)}
+          </button>
+          <span class="life-mood-badge">${escapeHtml(currentMood.emoji)} ${escapeHtml(currentMood.label)}</span>
+        </div>
+      </div>
+      ${bodyHtml}
+    </section>
+  `;
+
+  bindDateStripEvents();
+  bindDayStarButton(dateStr);
+
+  canvas.querySelectorAll('.life-mood-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.moodIdx);
+      selectedMood = LIFE_MOODS[idx] || LIFE_MOODS[1];
+      canvas.querySelectorAll('.life-mood-pill').forEach((b) => b.classList.toggle('active', b === btn));
+      const badge = canvas.querySelector('.life-mood-badge');
+      if (badge) badge.textContent = `${selectedMood.emoji} ${selectedMood.label}`;
+    });
+  });
+
+  $('life-edit')?.addEventListener('click', () => {
+    renderBlankLifeDayView(dateStr, { isEditing: true });
+    $('life-note-input')?.focus();
+  });
+  $('life-cancel')?.addEventListener('click', () => {
+    renderBlankLifeDayView(dateStr, { isEditing: false });
+  });
+  $('life-save')?.addEventListener('click', async () => {
+    const val = $('life-note-input')?.value || '';
+    saveUserNote(dateStr, val);
+    if (val.trim()) saveNoteMood(dateStr, selectedMood);
+    else {
+      saveNoteMood(dateStr, null);
+      saveNoteReply(dateStr, '');
+    }
+    updateArchiveBadge();
+    renderBlankLifeDayView(dateStr, { isEditing: !val.trim() });
+    const cfg = getGithubConfig();
+    if (cfg.token && cfg.repo) {
+      showToast(val.trim() ? '已保存，正在同步到 GitHub…' : '已清空，正在同步到 GitHub…', 1600);
+      await pushNoteToGithub(dateStr);
+    } else {
+      showToast(val.trim() ? '已保存到本机' : '已清空随笔');
+    }
+  });
+  $('life-ai-reply-btn')?.addEventListener('click', async () => {
+    if (!isAiConfigured()) {
+      showToast('请先在「设置」中填入 API Key');
+      switchView('settings');
+      return;
+    }
+    const noteText = getUserNote(dateStr);
+    if (!noteText) return;
+    renderBlankLifeDayView(dateStr, { isEditing: false, replyStreamingText: '正在翻看你这几天的手记…' });
+    try {
+      const { systemPrompt, userPrompt } = await buildNoteReplyPrompt({
+        dateStr,
+        userNote: noteText,
+        entry: null,
+        index: state.index,
+        loadDayEntry,
+      });
+      const finalReply = await streamAiCompletion({
+        systemPrompt,
+        messages: [{ role: 'user', content: userPrompt }],
+        maxTokens: 400,
+        onDelta: (_d, full) => {
+          const el = $('note-ai-reply-text');
+          if (el) el.textContent = full;
+        },
+      });
+      saveNoteReply(dateStr, finalReply);
+      setNoteUpdatedAt(dateStr);
+      renderBlankLifeDayView(dateStr, { isEditing: false });
+      pushNoteToGithub(dateStr, { silent: true });
+    } catch (err) {
+      showToast(err.message || '生成回信失败');
+      renderBlankLifeDayView(dateStr, { isEditing: false });
+    }
+  });
+}
+
+function bindDayStarButton(dateStr) {
+  const btn = $('btn-day-star');
+  if (!btn) return;
+  btn.addEventListener('click', async () => {
+    const next = !isDayStarred(dateStr);
+    setDayStar(dateStr, next);
+    btn.classList.toggle('starred', next);
+    btn.setAttribute('aria-pressed', String(next));
+    btn.setAttribute('aria-label', next ? '取消星标' : '星标这一天');
+    btn.innerHTML = renderStarSvg(next);
+    updateArchiveBadge();
+    showToast(next ? '已星标这一天' : '已取消星标');
+    const res = await pushNoteToGithub(dateStr, { silent: true });
+    if (!res.ok && res.reason === 'readonly') {
+      showToast('已存本地 · 同步星标需 Token 开启 Contents 读写权限', 3000);
+    }
+  });
+}
+
 async function renderTodayView({ forceRemote = false } = {}) {
   const days = state.index?.days || [];
   if (!days.length || !state.currentDate) return;
@@ -1035,6 +1291,12 @@ async function renderTodayView({ forceRemote = false } = {}) {
   const targetDate = state.currentDate;
   const reqId = ++todayRenderSeq;
   updateTopbar();
+
+  const hasDiaryEntry = days.some((d) => d.date === targetDate);
+  if (!hasDiaryEntry) {
+    renderBlankLifeDayView(targetDate);
+    return;
+  }
 
   const canvas = $('today-canvas');
   // Avoid "正在加载..." flash whenever memory or IndexedDB already has this day!
@@ -1126,13 +1388,19 @@ async function renderTodayView({ forceRemote = false } = {}) {
       .join('');
 
     const strip = getDateStripInfo();
+    const starred = isDayStarred(entry.date);
     canvas.innerHTML = `
       <div class="today-folder ${strip.posClass}">
         ${strip.html}
         <section class="hero-card">
           <div class="hero-top">
             <span class="hero-date">${escapeHtml(formatShortDate(entry.date))} · ${escapeHtml(entry.weekday || '')}</span>
-            <span class="hero-mood">${escapeHtml(entry.mood?.emoji || '✨')} ${escapeHtml(entry.mood?.label || '')}</span>
+            <div class="hero-top-right">
+              <button type="button" class="hero-star-btn ${starred ? 'starred' : ''}" id="btn-day-star" aria-label="${starred ? '取消星标' : '星标这一天'}" aria-pressed="${starred}">
+                ${renderStarSvg(starred)}
+              </button>
+              <span class="hero-mood">${escapeHtml(entry.mood?.emoji || '✨')} ${escapeHtml(entry.mood?.label || '')}</span>
+            </div>
           </div>
           <h1 class="hero-title">${escapeHtml(entry.title)}</h1>
           <div class="hero-metrics-bar" aria-label="今日数据">
@@ -1175,6 +1443,7 @@ async function renderTodayView({ forceRemote = false } = {}) {
     `;
 
     bindDateStripEvents();
+    bindDayStarButton(entry.date);
     bindMyNoteEvents(entry.date);
 
     // Subtle directional entrance after horizontal swipe day switch
@@ -1405,29 +1674,159 @@ function renderTopCalendar() {
   $('cal-month-title').textContent = `${year}年${month + 1}月`;
 
   const dayMap = new Map((state.index.days || []).map((d) => [d.date, d]));
+  const notedSet = getNotedDatesSet();
+  const starredSet = getStarredDatesSet();
   const firstDow = new Date(year, month, 1).getDay();
   const totalDays = new Date(year, month + 1, 0).getDate();
 
   const cells = [];
-  for (let i = 0; i < firstDow; i++) cells.push(`<div class="cal-day"></div>`);
+  for (let i = 0; i < firstDow; i++) cells.push(`<div class="cal-day cal-empty"></div>`);
   for (let day = 1; day <= totalDays; day++) {
     const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    const has = dayMap.has(dateStr);
+    const hasEntry = dayMap.has(dateStr);
+    const hasNote = notedSet.has(dateStr);
+    const isStarred = starredSet.has(dateStr);
     const sel = state.selectedCalDate === dateStr;
-    if (has) {
-      cells.push(`<button class="cal-day has-entry ${sel ? 'selected' : ''}" data-date="${dateStr}">${day}</button>`);
-    } else {
-      cells.push(`<div class="cal-day">${day}</div>`);
-    }
+    const cls = [
+      'cal-day',
+      hasEntry ? 'has-entry' : '',
+      hasNote ? 'has-note' : '',
+      isStarred ? 'is-starred' : '',
+      sel ? 'selected' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    cells.push(
+      `<button type="button" class="${cls}" data-date="${dateStr}">${day}${isStarred ? '<span class="cal-star-mark" aria-hidden="true">★</span>' : ''}</button>`
+    );
   }
 
   const grid = $('cal-grid');
   grid.innerHTML = cells.join('');
-  grid.querySelectorAll('.cal-day.has-entry').forEach((btn) => {
+  grid.querySelectorAll('.cal-day[data-date]').forEach((btn) => {
     btn.addEventListener('click', () => {
       openDay(btn.dataset.date);
     });
   });
+  updateArchiveBadge();
+}
+
+function openArchiveModal(initialFilter = 'all') {
+  const dialog = $('archive-dialog');
+  if (!dialog) return;
+
+  let activeFilter = initialFilter;
+  const dayMap = new Map((state.index?.days || []).map((d) => [d.date, d]));
+
+  const closeModal = () => {
+    if (dialog.open) {
+      dialog.classList.remove('open');
+      setTimeout(() => {
+        if (dialog.open) dialog.close();
+      }, 170);
+    }
+  };
+
+  const renderInner = () => {
+    const starredSet = getStarredDatesSet();
+    const notedSet = getNotedDatesSet();
+    const allDates = Array.from(new Set([...starredSet, ...notedSet])).sort((a, b) => b.localeCompare(a));
+
+    const filtered = allDates.filter((dt) => {
+      if (activeFilter === 'star') return starredSet.has(dt);
+      if (activeFilter === 'note') return notedSet.has(dt);
+      return true;
+    });
+
+    const rowsHtml = filtered.length
+      ? filtered
+          .map((dt) => {
+            const entry = dayMap.get(dt);
+            const note = getUserNote(dt);
+            const reply = getNoteReply(dt);
+            const star = starredSet.has(dt);
+            const mood = entry?.mood || getNoteMood(dt);
+            const weekday = entry?.weekday || getWeekdayLabel(dt);
+            const titleText = note ? note : entry?.title || '星标手记';
+            const subPrefix = entry ? `${formatShortDate(dt)} ${weekday} · ${entry.title}` : `${formatShortDate(dt)} ${weekday} · 生活随笔`;
+            const badges = [
+              star ? '★' : '',
+              note ? '✎' : '',
+              reply ? '✦' : '',
+            ]
+              .filter(Boolean)
+              .join(' ');
+            return `
+              <button type="button" class="cat-drill-item" data-archive-date="${escapeHtml(dt)}">
+                <div class="cat-drill-main">
+                  <div class="cat-drill-title">${mood?.emoji ? `${escapeHtml(mood.emoji)} ` : ''}${escapeHtml(titleText)}</div>
+                  <div class="cat-drill-sub">${escapeHtml(subPrefix)}${badges ? `<span class="archive-item-badges">${badges}</span>` : ''}</div>
+                </div>
+                <svg class="cat-drill-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+            `;
+          })
+          .join('')
+      : `<div class="cat-drill-empty">${
+          activeFilter === 'star'
+            ? '还没有星标任何一天，点手记右上角 ☆ 就能收藏高光日'
+            : activeFilter === 'note'
+              ? '还没有写过补记或生活随笔，点日历任意一天就能写一笔'
+              : '还没有收藏或手写补记，去点亮一颗 ☆ 或写句随笔吧'
+        }</div>`;
+
+    dialog.innerHTML = `
+      <div class="cat-modal-sheet">
+        <div class="cat-modal-head">
+          <div class="cat-modal-title-group">
+            <span class="cat-modal-dot" style="background:#FFCC43"></span>
+            <div>
+              <h3 class="cat-modal-title" id="archive-modal-title">收藏与补记</h3>
+              <div class="cat-modal-sub">${starredSet.size} 天星标 · ${notedSet.size} 条手写记录</div>
+            </div>
+          </div>
+          <button type="button" class="cat-modal-close" id="archive-modal-close" aria-label="关闭弹窗">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div class="cat-modal-body">
+          <div class="archive-seg" role="tablist">
+            <button type="button" class="archive-seg-btn ${activeFilter === 'all' ? 'active' : ''}" data-af="all">全部 (${allDates.length})</button>
+            <button type="button" class="archive-seg-btn ${activeFilter === 'star' ? 'active' : ''}" data-af="star">★ 星标 (${starredSet.size})</button>
+            <button type="button" class="archive-seg-btn ${activeFilter === 'note' ? 'active' : ''}" data-af="note">✎ 补记 (${notedSet.size})</button>
+          </div>
+          <div class="cat-drill-list">${rowsHtml}</div>
+        </div>
+      </div>
+    `;
+
+    dialog.querySelector('#archive-modal-close')?.addEventListener('click', closeModal);
+    dialog.querySelectorAll('.archive-seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeFilter = btn.dataset.af || 'all';
+        renderInner();
+      });
+    });
+    dialog.querySelectorAll('[data-archive-date]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const dt = btn.dataset.archiveDate;
+        if (dialog.open) dialog.close();
+        dialog.classList.remove('open');
+        openDay(dt);
+      });
+    });
+  };
+
+  renderInner();
+  dialog.onclick = (e) => {
+    if (e.target === dialog) closeModal();
+  };
+  dialog.oncancel = (e) => {
+    e.preventDefault();
+    closeModal();
+  };
+  if (!dialog.open) dialog.showModal();
+  requestAnimationFrame(() => dialog.classList.add('open'));
 }
 
 function renderBookshelfGrid() {
@@ -1722,7 +2121,14 @@ function renderAiHub() {
 
   canvas.querySelectorAll('[data-report-mode]').forEach((btn) => {
     btn.addEventListener('pointerdown', (e) => e.preventDefault());
-    btn.addEventListener('click', () => triggerQuickReport(btn.dataset.reportMode));
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.reportMode;
+      if (mode === 'letter' || mode === 'work') {
+        openReportPickerModal(mode);
+      } else {
+        triggerQuickReport(mode);
+      }
+    });
   });
 
   canvas.querySelectorAll('.imsg-quick-pill[data-quick-q]').forEach((btn) => {
@@ -1876,7 +2282,103 @@ async function sendAiChatMessage(rawText) {
   }
 }
 
-async function triggerQuickReport(mode) {
+function openReportPickerModal(mode) {
+  if (state.aiBusy) return;
+  if (!isAiConfigured()) {
+    showToast('请先在「设置」中配置 API Key');
+    switchView('settings');
+    return;
+  }
+  if (!state.index) {
+    showToast('手记数据尚未加载完成');
+    return;
+  }
+  const dialog = $('report-picker-dialog');
+  if (!dialog) {
+    triggerQuickReport(mode);
+    return;
+  }
+
+  const books = getMonthBooks();
+  const recommended = getLatestSubstantialYm();
+  const isLetter = mode === 'letter';
+  const titleText = isLetter ? '选择月度来信范围' : '选择职场复盘范围';
+  const subText = isLetter ? '挑选某个月份，让搭档为你写一封温暖手记来信' : '挑选某个月份，生成可直接用于月报/述职的成果复盘';
+  const dotColor = isLetter ? '#FFCC43' : '#19CF9D';
+
+  const closeModal = () => {
+    if (dialog.open) {
+      dialog.classList.remove('open');
+      setTimeout(() => {
+        if (dialog.open) dialog.close();
+      }, 170);
+    }
+  };
+
+  const monthChipsHtml = books
+    .map((b) => {
+      const isRec = b.ym === recommended.ym;
+      const lbl = `${Number(b.month)} 月`;
+      return `
+        <button type="button" class="picker-chip ${isRec ? 'primary' : ''}" data-pick-ym="${escapeHtml(b.ym)}" data-pick-lbl="${escapeHtml(lbl)}">
+          <span class="picker-chip-title">${b.year}年${Number(b.month)}月${isRec ? ' · 推荐' : ''}</span>
+          <span class="picker-chip-sub">${b.days.length} 天 · ${b.totalEvents} 件事</span>
+        </button>
+      `;
+    })
+    .join('');
+
+  const totalDays = state.index?.summary?.totalDays || (state.index?.days || []).length;
+  const totalEvents = state.index?.summary?.totalEvents || 0;
+
+  dialog.innerHTML = `
+    <div class="cat-modal-sheet">
+      <div class="cat-modal-head">
+        <div class="cat-modal-title-group">
+          <span class="cat-modal-dot" style="background:${dotColor}"></span>
+          <div>
+            <h3 class="cat-modal-title" id="picker-modal-title">${titleText}</h3>
+            <div class="cat-modal-sub">${subText}</div>
+          </div>
+        </div>
+        <button type="button" class="cat-modal-close" id="picker-modal-close" aria-label="关闭弹窗">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="cat-modal-body">
+        <div class="picker-grid">
+          ${monthChipsHtml}
+          <button type="button" class="picker-chip full-span" data-pick-ym="all" data-pick-lbl="全部记录">
+            <span class="picker-chip-title">全部记录总结</span>
+            <span class="picker-chip-sub">${totalDays} 天 · ${totalEvents} 件事</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  dialog.querySelector('#picker-modal-close')?.addEventListener('click', closeModal);
+  dialog.querySelectorAll('[data-pick-ym]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const ym = btn.dataset.pickYm;
+      const label = btn.dataset.pickLbl;
+      if (dialog.open) dialog.close();
+      dialog.classList.remove('open');
+      triggerQuickReport(mode, { ym, label });
+    });
+  });
+  dialog.onclick = (e) => {
+    if (e.target === dialog) closeModal();
+  };
+  dialog.oncancel = (e) => {
+    e.preventDefault();
+    closeModal();
+  };
+  if (!dialog.open) dialog.showModal();
+  requestAnimationFrame(() => dialog.classList.add('open'));
+}
+
+async function triggerQuickReport(mode, customScope = null) {
   if (state.aiBusy) return;
   if (!isAiConfigured()) {
     showToast('请先在「设置」中配置 API Key');
@@ -1888,8 +2390,9 @@ async function triggerQuickReport(mode) {
     return;
   }
 
-  const { ym, label } = getLatestSubstantialYm();
-  const scopeYm = mode === 'insight' ? 'all' : ym;
+  const fallbackScope = getLatestSubstantialYm();
+  const scopeYm = mode === 'insight' ? 'all' : customScope?.ym || fallbackScope.ym;
+  const label = customScope?.label || fallbackScope.label;
   const userLabel =
     mode === 'letter'
       ? `💌 给我写一封 ${label} 手记来信`
@@ -2662,12 +3165,12 @@ function handleAppBack({ allowExit = false } = {}) {
     return true;
   }
 
-  // 1. Close Donut category modal if open
-  const openDialog = $('cat-drill-dialog');
-  if (openDialog && openDialog.open) {
+  // 1. Close any open modal dialog (Donut / Archive / Report Picker)
+  const openDialog = document.querySelector('dialog[open]');
+  if (openDialog) {
     openDialog.classList.remove('open');
     openDialog.close();
-    if (state.selectedDonutCat) {
+    if (openDialog.id === 'cat-drill-dialog' && state.selectedDonutCat) {
       state.selectedDonutCat = null;
       if (state.activeView === 'stats') renderStats();
     }
@@ -2859,6 +3362,10 @@ function initEvents() {
       state.calYear++;
     }
     renderTopCalendar();
+  });
+
+  $('btn-open-archive')?.addEventListener('click', () => {
+    openArchiveModal('all');
   });
 
   $('btn-back-latest').addEventListener('click', () => {
