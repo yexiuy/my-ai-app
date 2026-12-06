@@ -2357,6 +2357,13 @@ textarea:focus-visible {
   background: var(--nav-bg);
   box-shadow: 0 10px 28px rgba(0, 46, 165, 0.12);
   border: 1px solid rgba(0, 46, 165, 0.10);
+  transition: transform 180ms var(--ease-out), opacity 160ms ease;
+}
+
+body.keyboard-open .bottom-bar {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 130%);
 }
 
 [data-theme="dark"] .bottom-bar {
@@ -2416,15 +2423,18 @@ textarea:focus-visible {
 .imsg-shell {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
   min-height: calc(100dvh - 144px - var(--safe-top) - var(--safe-bottom));
-  gap: 14px;
 }
 
 .imsg-stage {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  padding-bottom: 118px;
+}
+
+body.keyboard-open .imsg-stage {
+  padding-bottom: calc(112px + var(--kb-offset, 0px));
 }
 
 .imsg-header {
@@ -2581,13 +2591,25 @@ textarea:focus-visible {
 }
 
 .imsg-dock {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(74px + var(--safe-bottom));
+  width: calc(100% - 28px);
+  max-width: 432px;
+  z-index: 25;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  position: sticky;
-  bottom: calc(68px + var(--safe-bottom));
-  z-index: 15;
-  padding-top: 4px;
+  gap: 7px;
+  padding: 10px 0 4px;
+  background: linear-gradient(180deg, transparent 0%, var(--bg) 28%);
+  transition: bottom 150ms var(--ease-out);
+}
+
+body.keyboard-open .imsg-dock {
+  bottom: calc(8px + var(--kb-offset, 0px));
+  z-index: 45;
+  padding-bottom: 2px;
 }
 
 .imsg-quick-row {

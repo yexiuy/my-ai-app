@@ -55,6 +55,7 @@ const state = {
   aiAbort: null,
   selectedDonutCat: null,
   swipeEnterDir: 0,
+  returnTarget: null,
   scrollPositions: {},
 };
 
@@ -316,6 +317,7 @@ function updateTopbar() {
   const titleEl = $('topbar-title');
   const subEl = $('topbar-sub');
   const backShelfBtn = $('btn-shelf-back');
+  const backLabelEl = $('topbar-back-label');
   const backLatestBtn = $('btn-back-latest');
   const s = state.index?.summary;
 
@@ -324,8 +326,15 @@ function updateTopbar() {
   titleEl.classList.remove('hidden');
 
   if (state.activeView === 'feed') {
-    titleEl.textContent = '手记';
-    subEl.textContent = '';
+    if (state.returnTarget) {
+      titleEl.classList.add('hidden');
+      backShelfBtn.classList.remove('hidden');
+      if (backLabelEl) backLabelEl.textContent = state.returnTarget.label || '返回';
+      subEl.textContent = state.currentDate ? formatShortDate(state.currentDate) : '';
+    } else {
+      titleEl.textContent = '手记';
+      subEl.textContent = '';
+    }
     const days = state.index?.days || [];
     const isLatest = !days.length || days[0].date === state.currentDate;
     backLatestBtn.classList.toggle('hidden', isLatest);
@@ -333,6 +342,7 @@ function updateTopbar() {
     if (state.openBookYm) {
       titleEl.classList.add('hidden');
       backShelfBtn.classList.remove('hidden');
+      if (backLabelEl) backLabelEl.textContent = '日历';
       const [y, m] = state.openBookYm.split('-');
       subEl.textContent = `${y}年${Number(m)}月`;
     } else {
@@ -622,13 +632,6 @@ async function onIndexLoaded() {
   }
 
   updateTopbar();
-  if (history.state?.app === 'my-ai-diary' && !history.state.isExitSentinel && !history.state.date) {
-    try {
-      history.replaceState(getNavSnapshot(), '');
-    } catch {
-      // ignore
-    }
-  }
   await renderTodayView();
   renderBookshelfArea();
   renderAiHub();
@@ -1219,15 +1222,32 @@ function bindDateStripEvents() {
   });
 }
 
-async function openDay(dateStr, { recordHistory = true } = {}) {
-  const changed = state.currentDate !== dateStr || state.activeView !== 'feed';
+async function openDay(dateStr, { clearReturn = false } = {}) {
+  const fromView = state.activeView;
+  const changed = state.currentDate !== dateStr || fromView !== 'feed';
   if (changed) saveCurrentScroll();
+
+  if (clearReturn) {
+    state.returnTarget = null;
+  } else if (fromView !== 'feed') {
+    if (fromView === 'calendar') {
+      state.returnTarget = state.openBookYm
+        ? { view: 'calendar', bookYm: state.openBookYm, label: `${Number(state.openBookYm.slice(5, 7))}月` }
+        : { view: 'calendar', bookYm: null, label: '日历' };
+    } else if (fromView === 'stats') {
+      state.returnTarget = { view: 'stats', bookYm: null, label: '回顾' };
+    } else if (fromView === 'ai') {
+      state.returnTarget = { view: 'ai', bookYm: null, label: '搭档' };
+    } else {
+      state.returnTarget = null;
+    }
+  }
+
   state.currentDate = dateStr;
   state.selectedCalDate = dateStr;
   state.calYear = Number(dateStr.slice(0, 4));
   state.calMonth = Number(dateStr.slice(5, 7)) - 1;
-  switchView('feed', { recordHistory: false, skipScrollSave: true });
-  if (recordHistory && changed) pushNavState();
+  switchView('feed', { skipScrollSave: true, preserveReturn: true });
   await renderTodayView();
 }
 
@@ -1448,7 +1468,6 @@ function renderBookshelfGrid() {
     const openBook = () => {
       saveCurrentScroll();
       state.openBookYm = slot.dataset.ym;
-      pushNavState();
       renderBookshelfArea();
       window.scrollTo({ top: 0 });
     };
@@ -1695,20 +1714,45 @@ function renderAiHub() {
   });
 
   canvas.querySelectorAll('[data-report-mode]').forEach((btn) => {
+    btn.addEventListener('pointerdown', (e) => e.preventDefault());
     btn.addEventListener('click', () => triggerQuickReport(btn.dataset.reportMode));
   });
 
   canvas.querySelectorAll('.imsg-quick-pill[data-quick-q]').forEach((btn) => {
+    btn.addEventListener('pointerdown', (e) => e.preventDefault());
     btn.addEventListener('click', () => sendAiChatMessage(btn.dataset.quickQ));
   });
 
   const input = $('ai-chat-input');
   if (input) {
+    let blurTimer = null;
     if (state.aiDraft) {
       input.value = state.aiDraft;
       input.style.height = 'auto';
       input.style.height = `${Math.min(100, input.scrollHeight)}px`;
     }
+    input.addEventListener('focus', () => {
+      clearTimeout(blurTimer);
+      document.body.classList.add('keyboard-open');
+      syncKeyboardOffset();
+      setTimeout(() => {
+        syncKeyboardOffset();
+        scrollChatToBottom(true);
+      }, 120);
+      setTimeout(() => {
+        syncKeyboardOffset();
+        scrollChatToBottom(false);
+      }, 320);
+    });
+    input.addEventListener('blur', () => {
+      clearTimeout(blurTimer);
+      blurTimer = setTimeout(() => {
+        if (document.activeElement !== $('ai-chat-input')) {
+          document.body.classList.remove('keyboard-open');
+          document.documentElement.style.setProperty('--kb-offset', '0px');
+        }
+      }, 150);
+    });
     input.addEventListener('input', () => {
       state.aiDraft = input.value;
       input.style.height = 'auto';
@@ -1722,7 +1766,12 @@ function renderAiHub() {
     });
   }
 
-  $('ai-send-btn')?.addEventListener('click', () => {
+  const sendBtn = $('ai-send-btn');
+  sendBtn?.addEventListener('pointerdown', (e) => {
+    // Keep input focused through tap so the composer never jumps before click fires
+    e.preventDefault();
+  });
+  sendBtn?.addEventListener('click', () => {
     if (state.aiBusy && state.aiAbort) {
       state.aiAbort.abort();
       return;
@@ -1746,6 +1795,7 @@ async function sendAiChatMessage(rawText) {
 
   const totalDays = state.index?.summary?.totalDays || state.index?.days?.length || 0;
   const loadingPlaceholder = `正在检索你的 ${totalDays} 天记忆…`;
+  dismissKeyboardMode();
   state.aiDraft = '';
   state.aiBusy = true;
   state.aiAbort = new AbortController();
@@ -1828,6 +1878,7 @@ async function triggerQuickReport(mode) {
       ? `正在翻阅你 ${label} 的手记，准备写信…`
       : `正在汇总你 ${label} 的项目交付与踩坑沉淀…`;
 
+  dismissKeyboardMode();
   state.aiBusy = true;
   state.aiAbort = new AbortController();
   state.aiChat.push({ role: 'user', content: userLabel });
@@ -2458,7 +2509,35 @@ function renderStats() {
 }
 
 /* ===========================
-   IN-APP HISTORY STACK + SCROLL RESTORATION
+   MOBILE KEYBOARD VIEWPORT SYNC
+   =========================== */
+function dismissKeyboardMode() {
+  document.body.classList.remove('keyboard-open');
+  document.documentElement.style.setProperty('--kb-offset', '0px');
+  if (document.activeElement?.id === 'ai-chat-input') {
+    document.activeElement.blur();
+  }
+}
+
+function syncKeyboardOffset() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const kb = Math.max(0, Math.round(window.innerHeight - (vv.height + vv.offsetTop)));
+  document.documentElement.style.setProperty('--kb-offset', `${kb}px`);
+  if (document.body.classList.contains('keyboard-open') && kb > 60) {
+    scrollChatToBottom(false);
+  }
+}
+
+function initKeyboardViewportSync() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  vv.addEventListener('resize', syncKeyboardOffset);
+  vv.addEventListener('scroll', syncKeyboardOffset);
+}
+
+/* ===========================
+   HIERARCHICAL BACK ROUTER + SCROLL RESTORATION
    =========================== */
 let lastExitWarnAt = 0;
 
@@ -2477,92 +2556,120 @@ function restoreViewScroll(view = state.activeView, bookYm = state.openBookYm) {
   });
 }
 
-function getNavSnapshot() {
-  return {
-    app: 'my-ai-diary',
-    view: state.activeView,
-    date: state.currentDate,
-    bookYm: state.openBookYm,
-  };
-}
-
-function isSameNavSnapshot(a, b) {
-  return (
-    a &&
-    b &&
-    a.app === 'my-ai-diary' &&
-    a.view === b.view &&
-    a.date === b.date &&
-    (a.bookYm || null) === (b.bookYm || null)
-  );
-}
-
-function pushNavState() {
+function armHistoryTrap() {
   try {
-    const snap = getNavSnapshot();
-    if (isSameNavSnapshot(history.state, snap)) return;
-    history.pushState(snap, '');
+    if (history.state?.app === 'my-ai-diary' && history.state?.role === 'active') return;
+    history.pushState({ app: 'my-ai-diary', role: 'active' }, '');
   } catch {
     // ignore history errors
   }
 }
 
+/**
+ * Deterministic native-style hierarchical Back navigation:
+ * 1. Open modal -> close modal
+ * 2. Editing daily note -> cancel edit
+ * 3. Inside a month book in Calendar -> ALWAYS go up to Calendar main page
+ * 4. Viewing a day drilled into from another view -> return to that origin view
+ * 5. Any non-home top-level tab -> return to Home (手记)
+ * 6. Root Home (手记) -> double-swipe within 2.2s to exit
+ */
+function handleAppBack({ allowExit = false } = {}) {
+  // 0. Dismiss active AI chat keyboard first
+  if (document.body.classList.contains('keyboard-open')) {
+    dismissKeyboardMode();
+    return true;
+  }
+
+  // 1. Close Donut category modal if open
+  const openDialog = $('cat-drill-dialog');
+  if (openDialog && openDialog.open) {
+    openDialog.classList.remove('open');
+    openDialog.close();
+    if (state.selectedDonutCat) {
+      state.selectedDonutCat = null;
+      if (state.activeView === 'stats') renderStats();
+    }
+    return true;
+  }
+
+  // 2. Dismiss active note editor cleanly on Today view
+  if (state.activeView === 'feed' && $('my-note-input') && state.currentDate) {
+    const slot = $('my-note-slot');
+    if (slot) {
+      slot.innerHTML = renderMyNoteBlock(state.currentDate, false);
+      bindMyNoteEvents(state.currentDate);
+      return true;
+    }
+  }
+
+  // 3. Inside an opened Month Book -> ALWAYS go up to Calendar main page
+  if (state.activeView === 'calendar' && state.openBookYm) {
+    saveCurrentScroll();
+    state.openBookYm = null;
+    renderBookshelfArea();
+    restoreViewScroll('calendar', null);
+    return true;
+  }
+
+  // 4. Drilled into a day from Calendar / Month Book / Review / AI -> return there
+  if (state.activeView === 'feed' && state.returnTarget) {
+    const target = state.returnTarget;
+    state.returnTarget = null;
+    if (target.view === 'calendar') {
+      state.openBookYm = target.bookYm || null;
+    }
+    switchView(target.view, { restoreScroll: true });
+    return true;
+  }
+
+  // 5. Any non-home top-level tab -> return to Home (手记)
+  if (state.activeView !== 'feed') {
+    switchView('feed', { restoreScroll: true });
+    return true;
+  }
+
+  // 6. Root Home -> double-swipe exit guard
+  if (!allowExit) return true;
+  const now = Date.now();
+  if (now - lastExitWarnAt < 2200) {
+    return false;
+  }
+  lastExitWarnAt = now;
+  showToast('再滑一次退出应用');
+  return true;
+}
+
 function initHistoryNavigation() {
   try {
-    // Base sentinel prevents accidental single-swipe exit from the root page
-    history.replaceState({ app: 'my-ai-diary', isExitSentinel: true }, '');
-    history.pushState(getNavSnapshot(), '');
+    history.replaceState({ app: 'my-ai-diary', role: 'exit' }, '');
+    history.pushState({ app: 'my-ai-diary', role: 'active' }, '');
   } catch {
     // ignore
   }
 
-  window.addEventListener('popstate', async (e) => {
-    const openDialog = $('cat-drill-dialog');
-    if (openDialog && openDialog.open) {
-      openDialog.classList.remove('open');
-      openDialog.close();
-      state.selectedDonutCat = null;
-    }
-    const st = e.state;
-    // Reached the exit sentinel -> ask for a second swipe within 2.2s to exit
-    if (!st || st.isExitSentinel) {
-      const now = Date.now();
-      if (now - lastExitWarnAt < 2200) {
-        return; // Allow intentional double-swipe to exit
-      }
-      lastExitWarnAt = now;
+  window.addEventListener('popstate', () => {
+    const handled = handleAppBack({ allowExit: true });
+    if (handled) {
+      armHistoryTrap();
+    } else {
       try {
-        history.pushState(getNavSnapshot(), '');
+        history.back();
       } catch {
         // ignore
-      }
-      showToast('再滑一次退出应用');
-      return;
-    }
-
-    if (st.app === 'my-ai-diary') {
-      saveCurrentScroll();
-      const targetView = st.view || 'feed';
-      const targetDate = st.date || state.currentDate;
-      const dateChanged = targetDate && targetDate !== state.currentDate;
-      state.openBookYm = st.bookYm || null;
-      if (targetDate) {
-        state.currentDate = targetDate;
-        state.selectedCalDate = targetDate;
-        state.calYear = Number(targetDate.slice(0, 4));
-        state.calMonth = Number(targetDate.slice(5, 7)) - 1;
-      }
-      switchView(targetView, { recordHistory: false, restoreScroll: true, skipScrollSave: true });
-      if (targetView === 'feed' && (dateChanged || !$('today-canvas')?.querySelector('.hero-card'))) {
-        await renderTodayView();
-        restoreViewScroll(targetView, state.openBookYm);
       }
     }
   });
 }
 
-function switchView(viewName, { recordHistory = true, restoreScroll = false, skipScrollSave = false } = {}) {
+function switchView(viewName, { restoreScroll = false, skipScrollSave = false, preserveReturn = false } = {}) {
   const prevView = state.activeView;
+  if (prevView === 'ai' && viewName !== 'ai') {
+    dismissKeyboardMode();
+  }
+  if (!preserveReturn) {
+    state.returnTarget = null;
+  }
   if (!skipScrollSave && prevView !== viewName) {
     saveCurrentScroll();
   }
@@ -2579,9 +2686,6 @@ function switchView(viewName, { recordHistory = true, restoreScroll = false, ski
     renderAiHub();
   } else {
     updateTopbar();
-  }
-  if (recordHistory && prevView !== viewName) {
-    pushNavState();
   }
   if (restoreScroll) {
     restoreViewScroll(viewName, state.openBookYm);
@@ -2610,11 +2714,12 @@ function applyTheme(theme) {
 function initEvents() {
   document.querySelectorAll('.nav-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      // Tapping 书架 tab while inside an opened book returns to bookshelf
+      // Tapping 日历 tab while inside an opened book returns to Calendar main page
       if (btn.dataset.view === 'calendar' && state.activeView === 'calendar' && state.openBookYm) {
+        saveCurrentScroll();
         state.openBookYm = null;
-        pushNavState();
         renderBookshelfArea();
+        restoreViewScroll('calendar', null);
         return;
       }
       switchView(btn.dataset.view);
@@ -2622,13 +2727,7 @@ function initEvents() {
   });
 
   $('btn-shelf-back').addEventListener('click', () => {
-    if (history.state?.bookYm) {
-      history.back();
-      return;
-    }
-    state.openBookYm = null;
-    renderBookshelfArea();
-    window.scrollTo({ top: 0 });
+    handleAppBack({ allowExit: false });
   });
 
   $('cal-prev').addEventListener('click', () => {
@@ -2650,7 +2749,7 @@ function initEvents() {
 
   $('btn-back-latest').addEventListener('click', () => {
     const latest = state.index?.days?.[0]?.date;
-    if (latest) openDay(latest);
+    if (latest) openDay(latest, { clearReturn: true });
   });
 
   const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME) || 'light';
@@ -2801,5 +2900,6 @@ function initEvents() {
 
 initEvents();
 initTodaySwipeGesture();
+initKeyboardViewportSync();
 initHistoryNavigation();
 loadIndex();
