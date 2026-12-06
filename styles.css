@@ -109,12 +109,54 @@ html, body {
   margin: 0;
   padding: 0;
   min-height: 100%;
+  overscroll-behavior: none;
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font);
   font-size: 15px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Native Mobile Feel: kill 300ms tap delay & prevent long-press selecting UI controls */
+button,
+a,
+.topic-row,
+.book-slot,
+.sk-node,
+.legend-row,
+.cat-drill-item {
+  touch-action: manipulation;
+}
+
+button,
+.topbar,
+.bottom-bar,
+.date-pill,
+.book-slot,
+.sk-node,
+.legend-row,
+.nav-btn {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Prevent iOS/mobile browser auto-zoom on focused inputs */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 .hidden {
@@ -300,8 +342,10 @@ html, body {
   transition: background-color 0.16s ease, color 0.16s ease;
 }
 
-.date-pill:hover:not(.active) {
-  color: var(--on-bg);
+@media (hover: hover) and (pointer: fine) {
+  .date-pill:hover:not(.active) {
+    color: var(--on-bg);
+  }
 }
 
 .date-pill.active {
@@ -815,10 +859,26 @@ html, body {
   color: var(--ink-tertiary);
 }
 
+.topic-ed-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .topic-ed-tok {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--ink-tertiary);
+}
+
+.topic-ed-chev {
+  opacity: 0.52;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
+.topic-row.expanded .topic-ed-chev {
+  transform: rotate(90deg);
+  opacity: 0.9;
 }
 
 /* Crisp Model Pills (Kept for Stats Model Attendance) */
@@ -931,15 +991,29 @@ html, body {
   color: var(--ink-secondary);
 }
 
+.topic-extra-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease;
+}
+
+.topic-row.expanded .topic-extra-accordion {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
 .topic-extra {
-  display: none;
-  margin-top: 10px;
-  padding-top: 9px;
-  border-top: 0.5px solid var(--hairline);
+  overflow: hidden;
+  min-height: 0;
 }
 
 .topic-row.expanded .topic-extra {
-  display: block;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 0.5px solid var(--hairline);
 }
 
 .topic-bullets {
@@ -1007,10 +1081,12 @@ html, body {
   color: var(--ink-tertiary);
 }
 
-.my-note-trigger:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--surface);
+@media (hover: hover) and (pointer: fine) {
+  .my-note-trigger:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--surface);
+  }
 }
 
 .my-note-card {
@@ -1130,8 +1206,10 @@ html, body {
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.book-slot:hover {
-  transform: translateY(-3px);
+@media (hover: hover) and (pointer: fine) {
+  .book-slot:hover {
+    transform: translateY(-3px);
+  }
 }
 
 .book-slot:active {
@@ -1866,12 +1944,167 @@ html, body {
   min-width: 0;
 }
 
+.donut-seg-hit {
+  cursor: pointer;
+  transition: stroke-width 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
 .legend-row {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 4px 6px;
+  margin: 0 -6px;
+  border-radius: 10px;
+  font-family: inherit;
+  color: var(--ink);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
   font-size: 12.5px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.legend-row:active {
+  transform: scale(0.98);
+}
+
+.legend-row.active {
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+/* Interactive Category Drill-Down Drawer inside Donut Card */
+.cat-drill-panel {
+  margin-top: 14px;
+  padding: 12px 13px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--cat-col, var(--accent)) 8%, var(--bg));
+  border: 0.5px solid color-mix(in srgb, var(--cat-col, var(--accent)) 28%, transparent);
+  animation: fadeIn 0.2s ease;
+}
+
+[data-theme="dark"] .cat-drill-panel {
+  background: color-mix(in srgb, var(--cat-col, var(--accent)) 10%, #10131B);
+}
+
+.cat-drill-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.cat-drill-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.cat-drill-close {
+  border: none;
+  background: transparent;
+  color: var(--ink-tertiary);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 4px;
+  cursor: pointer;
+}
+
+.cat-drill-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cat-drill-item {
+  width: 100%;
+  border: none;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  padding: 9px 11px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.cat-drill-item:active {
+  transform: scale(0.985);
+}
+
+.cat-drill-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.cat-drill-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cat-drill-multi {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.cat-drill-sub {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--ink-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.cat-drill-arrow {
+  flex-shrink: 0;
+  color: var(--ink-tertiary);
+}
+
+.cat-drill-more {
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 11px;
+  border: 0.5px solid var(--hairline);
+  background: var(--surface);
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cat-drill-empty {
+  padding: 10px 4px;
+  font-size: 12px;
+  color: var(--ink-tertiary);
+  text-align: center;
 }
 
 .legend-left {

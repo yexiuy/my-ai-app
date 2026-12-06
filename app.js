@@ -66,6 +66,8 @@ const state = {
   aiBusy: false,
   aiAbort: null,
   aiStreamingReport: null,
+  selectedDonutCat: null,
+  scrollPositions: {},
 };
 
 const $ = (id) => document.getElementById(id);
@@ -925,19 +927,28 @@ async function renderTodayView({ forceRemote = false } = {}) {
               </div>
               <p class="topic-desc">${escapeHtml(ev.summary || '')}</p>
               ${
-                catText || tokText
+                catText || tokText || hasExtra
                   ? `<div class="topic-editorial-foot">
                       <span class="topic-ed-cat">${catText}</span>
-                      <span class="topic-ed-tok">${tokText}</span>
+                      <span class="topic-ed-right">
+                        ${tokText ? `<span class="topic-ed-tok">${tokText}</span>` : ''}
+                        ${
+                          hasExtra
+                            ? `<svg class="topic-ed-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>`
+                            : ''
+                        }
+                      </span>
                     </div>`
                   : ''
               }
               ${
                 hasExtra
-                  ? `<div class="topic-extra">
-                      ${bullets ? `<ul class="topic-bullets">${bullets}</ul>` : ''}
-                      ${pitfall ? `<p class="topic-pitfall">踩坑：${escapeHtml(pitfall)}</p>` : ''}
-                      ${tokenDetailHtml}
+                  ? `<div class="topic-extra-accordion">
+                      <div class="topic-extra">
+                        ${bullets ? `<ul class="topic-bullets">${bullets}</ul>` : ''}
+                        ${pitfall ? `<p class="topic-pitfall">踩坑：${escapeHtml(pitfall)}</p>` : ''}
+                        ${tokenDetailHtml}
+                      </div>
                     </div>`
                   : ''
               }
@@ -1025,13 +1036,116 @@ function bindDateStripEvents() {
 
 async function openDay(dateStr, { recordHistory = true } = {}) {
   const changed = state.currentDate !== dateStr || state.activeView !== 'feed';
+  if (changed) saveCurrentScroll();
   state.currentDate = dateStr;
   state.selectedCalDate = dateStr;
   state.calYear = Number(dateStr.slice(0, 4));
   state.calMonth = Number(dateStr.slice(5, 7)) - 1;
-  switchView('feed', { recordHistory: false });
+  switchView('feed', { recordHistory: false, skipScrollSave: true });
   if (recordHistory && changed) pushNavState();
   await renderTodayView();
+}
+
+function initTodaySwipeGesture() {
+  const el = $('today-canvas');
+  if (!el || el.dataset.swipeBound === '1') return;
+  el.dataset.swipeBound = '1';
+
+  let tracking = false;
+  let lockedAxis = null; // 'x' | 'y'
+  let startX = 0;
+  let startY = 0;
+  let startTime = 0;
+  let lastDx = 0;
+
+  const getFolder = () => el.querySelector('.today-folder');
+  const resetTransform = (animate = true) => {
+    const folder = getFolder();
+    if (!folder) return;
+    folder.style.transition = animate ? 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
+    folder.style.transform = 'translate3d(0, 0, 0)';
+  };
+
+  el.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches.length !== 1) return;
+      if (e.target.closest('textarea, input, button.my-note-edit-btn, .my-note-card')) return;
+      const t = e.touches[0];
+      // Leave 28px safe margin on both edges so system swipe-back never conflicts
+      if (t.clientX < 28 || t.clientX > window.innerWidth - 28) return;
+      tracking = true;
+      lockedAxis = null;
+      startX = t.clientX;
+      startY = t.clientY;
+      startTime = Date.now();
+      lastDx = 0;
+    },
+    { passive: true }
+  );
+
+  el.addEventListener(
+    'touchmove',
+    (e) => {
+      if (!tracking || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dx = t.clientX - startX;
+      const dy = t.clientY - startY;
+      if (!lockedAxis) {
+        if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+        lockedAxis = Math.abs(dx) > Math.abs(dy) * 1.3 ? 'x' : 'y';
+      }
+      if (lockedAxis !== 'x') return;
+      lastDx = dx;
+      const folder = getFolder();
+      if (folder) {
+        // Gentle rubber-band feedback capped at +-26px
+        const damp = Math.max(-26, Math.min(26, dx * 0.22));
+        folder.style.transition = 'none';
+        folder.style.transform = `translate3d(${damp.toFixed(1)}px, 0, 0)`;
+      }
+    },
+    { passive: true }
+  );
+
+  const finishSwipe = () => {
+    if (!tracking) return;
+    tracking = false;
+    if (lockedAxis !== 'x') {
+      lockedAxis = null;
+      return;
+    }
+    lockedAxis = null;
+    const elapsed = Math.max(1, Date.now() - startTime);
+    const velocity = Math.abs(lastDx) / elapsed;
+    const shouldSwitch = Math.abs(lastDx) > 54 || (Math.abs(lastDx) > 28 && velocity > 0.36);
+
+    resetTransform(true);
+    if (!shouldSwitch) return;
+
+    const days = state.index?.days || [];
+    const idx = days.findIndex((d) => d.date === state.currentDate);
+    if (idx < 0) return;
+
+    // Swipe right (dx > 0) -> previous (older) day; Swipe left (dx < 0) -> next (newer) day
+    const nextIdx = lastDx > 0 ? idx + 1 : idx - 1;
+    if (nextIdx < 0) {
+      showToast('已经是最新一天了');
+      return;
+    }
+    if (nextIdx >= days.length) {
+      showToast('已经是第一天了');
+      return;
+    }
+    openDay(days[nextIdx].date);
+  };
+
+  el.addEventListener('touchend', finishSwipe, { passive: true });
+  el.addEventListener('touchcancel', () => {
+    tracking = false;
+    lockedAxis = null;
+    resetTransform(true);
+  }, { passive: true });
 }
 
 /* ===========================
@@ -1146,6 +1260,7 @@ function renderBookshelfGrid() {
   shelfEl.innerHTML = `<div class="books-grid">${cards}</div>`;
   shelfEl.querySelectorAll('.book-slot').forEach((slot) => {
     slot.addEventListener('click', () => {
+      saveCurrentScroll();
       state.openBookYm = slot.dataset.ym;
       pushNavState();
       renderBookshelfArea();
@@ -1287,7 +1402,7 @@ function renderAiHub() {
       <div class="imsg-dock">
         ${quickChipsHtml}
         <div class="imsg-composer">
-          <textarea id="ai-chat-input" rows="1" placeholder="发消息…"></textarea>
+          <textarea id="ai-chat-input" rows="1" enterkeyhint="send" placeholder="发消息…"></textarea>
           <button type="button" class="imsg-send-btn ${state.aiBusy ? 'stop' : ''}" id="ai-send-btn" aria-label="${state.aiBusy ? '停止' : '发送'}">
             ${
               state.aiBusy
@@ -1474,7 +1589,7 @@ const HBAR_GRADIENTS = [
   'linear-gradient(90deg, #7CECC0, #38C991)',
 ];
 
-function renderDonutSvg(categories, total, colors = getThemeCharts().donut) {
+function renderDonutSvg(categories, total, colors = getThemeCharts().donut, selectedCat = null) {
   const r = 42;
   const cx = 58;
   const cy = 58;
@@ -1486,10 +1601,17 @@ function renderDonutSvg(categories, total, colors = getThemeCharts().donut) {
     const len = Math.max(0, frac * C - 3);
     const dash = `${len.toFixed(2)} ${(C - len).toFixed(2)}`;
     const color = colors[i % colors.length];
-    const el = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${dash}" stroke-dashoffset="${(-offset).toFixed(2)}"/>`;
+    const isSel = selectedCat && selectedCat === c.category;
+    const dim = selectedCat && !isSel ? '0.32' : '1';
+    const sw = isSel ? '16.5' : '14';
+    const el = `<circle class="donut-seg-hit" data-cat="${escapeHtml(c.category)}" cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${dash}" stroke-dashoffset="${(-offset).toFixed(2)}" opacity="${dim}"/>`;
     offset += frac * C;
     return el;
   });
+
+  const activeObj = selectedCat ? categories.find((c) => c.category === selectedCat) : null;
+  const centerNum = activeObj ? activeObj.count : total;
+  const centerLbl = activeObj ? activeObj.category : '项事项';
 
   return `
     <div class="donut-box">
@@ -1498,8 +1620,8 @@ function renderDonutSvg(categories, total, colors = getThemeCharts().donut) {
         ${segs.join('')}
       </svg>
       <div class="donut-center">
-        <div class="donut-num">${total}</div>
-        <div class="donut-lbl">项事项</div>
+        <div class="donut-num">${centerNum}</div>
+        <div class="donut-lbl">${escapeHtml(centerLbl)}</div>
       </div>
     </div>
   `;
@@ -1606,24 +1728,104 @@ function renderStats() {
     `;
   };
 
-  // Categories Donut + Legend
+  // Categories Donut + Interactive Legend & Drill-Down Archive
   const cats = s.categories || [];
   const totalCat = cats.reduce((acc, c) => acc + c.count, 0);
-  const legendHtml = cats
-    .map((c, i) => {
-      const color = tc.donut[i % tc.donut.length];
-      const share = totalCat ? Math.round((c.count / totalCat) * 100) : 0;
-      return `
-        <div class="legend-row">
-          <div class="legend-left">
-            <span class="legend-dot" style="background:${color}"></span>
-            <span>${escapeHtml(c.category)}</span>
+  let catShowAll = false;
+
+  const getMatchesForCategory = (catName) => {
+    if (!catName) return [];
+    const results = [];
+    for (const d of days) {
+      if (Array.isArray(d.eventItems) && d.eventItems.length) {
+        const hits = d.eventItems.filter((it) => it.category === catName);
+        if (hits.length) {
+          results.push({
+            date: d.date,
+            weekday: d.weekday || '',
+            dayTitle: d.title,
+            hitTitles: hits.map((h) => h.title),
+            count: hits.length,
+          });
+        }
+      } else if (Array.isArray(d.categories) && d.categories.includes(catName)) {
+        results.push({
+          date: d.date,
+          weekday: d.weekday || '',
+          dayTitle: d.title,
+          hitTitles: d.eventTitles || [],
+          count: 1,
+        });
+      }
+    }
+    return results;
+  };
+
+  const renderDonutSectionHtml = (activeCat) => {
+    const legendHtml = cats
+      .map((c, i) => {
+        const color = tc.donut[i % tc.donut.length];
+        const share = totalCat ? Math.round((c.count / totalCat) * 100) : 0;
+        const isSel = activeCat === c.category;
+        return `
+          <button type="button" class="legend-row ${isSel ? 'active' : ''}" data-cat="${escapeHtml(c.category)}">
+            <div class="legend-left">
+              <span class="legend-dot" style="background:${color}"></span>
+              <span>${escapeHtml(c.category)}</span>
+            </div>
+            <span class="legend-val">${c.count} · ${share}%</span>
+          </button>
+        `;
+      })
+      .join('');
+
+    let drillHtml = '';
+    if (activeCat) {
+      const catIdx = cats.findIndex((c) => c.category === activeCat);
+      const catColor = tc.donut[(catIdx >= 0 ? catIdx : 0) % tc.donut.length];
+      const matches = getMatchesForCategory(activeCat);
+      const visible = catShowAll ? matches : matches.slice(0, 8);
+      const totalItemsCount = matches.reduce((sum, m) => sum + m.count, 0);
+      const rowsHtml = visible.length
+        ? visible
+            .map(
+              (m) => `
+              <button type="button" class="cat-drill-item" data-cat-date="${escapeHtml(m.date)}">
+                <div class="cat-drill-main">
+                  <div class="cat-drill-title">${escapeHtml(m.hitTitles[0] || m.dayTitle)}${m.count > 1 ? ` <span class="cat-drill-multi">+${m.count - 1}</span>` : ''}</div>
+                  <div class="cat-drill-sub">${escapeHtml(formatShortDate(m.date))} ${escapeHtml(m.weekday)} · ${escapeHtml(m.dayTitle)}</div>
+                </div>
+                <svg class="cat-drill-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+            `
+            )
+            .join('')
+        : `<div class="cat-drill-empty">请点右上角同步按钮拉取最新索引后查看该领域明细</div>`;
+
+      drillHtml = `
+        <div class="cat-drill-panel" style="--cat-col:${catColor}">
+          <div class="cat-drill-head">
+            <span class="cat-drill-label"><span class="legend-dot" style="background:${catColor}"></span>${escapeHtml(activeCat)} · ${matches.length} 天 / ${totalItemsCount} 项</span>
+            <button type="button" class="cat-drill-close" id="cat-drill-close">收起</button>
           </div>
-          <span class="legend-val">${c.count} · ${share}%</span>
+          <div class="cat-drill-list">${rowsHtml}</div>
+          ${
+            matches.length > 8 && !catShowAll
+              ? `<button type="button" class="cat-drill-more" id="cat-drill-more">展开全部 ${matches.length} 天</button>`
+              : ''
+          }
         </div>
       `;
-    })
-    .join('');
+    }
+
+    return `
+      <div class="donut-layout">
+        ${renderDonutSvg(cats, totalCat, tc.donut, activeCat)}
+        <div class="donut-legend">${legendHtml}</div>
+      </div>
+      ${drillHtml}
+    `;
+  };
 
   // Model Attendance (supports GPT, Gemini, Claude dynamically)
   const models = s.models && s.models.length ? s.models : [{ model: 'Gemini', count: s.totalEvents }];
@@ -1827,16 +2029,13 @@ function renderStats() {
       <div id="line-chart-slot">${chronoDays.length ? renderLineChartHtml(latestLineDay.date) : ''}</div>
     </section>
 
-    <!-- 4. Multi-Color Category Donut Chart -->
+    <!-- 4. Multi-Color Category Donut Chart (Interactive Drill-Down) -->
     <section class="surface-card chart-card">
       <div class="chart-head">
         <h3 class="chart-title">专注领域分布</h3>
-        <span class="section-meta">${cats.length} 个维度</span>
+        <span class="section-meta">${cats.length} 个维度 · 轻点查看</span>
       </div>
-      <div class="donut-layout">
-        ${renderDonutSvg(cats, totalCat, tc.donut)}
-        <div class="donut-legend">${legendHtml}</div>
-      </div>
+      <div id="donut-section-slot">${renderDonutSectionHtml(state.selectedDonutCat)}</div>
     </section>
 
     <!-- 5. Model Attendance -->
@@ -1886,6 +2085,39 @@ function renderStats() {
   };
   bindLineClicks();
 
+  const bindDonutEvents = () => {
+    const slot = $('donut-section-slot');
+    if (!slot) return;
+    slot.querySelectorAll('[data-cat]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const picked = el.dataset.cat;
+        if (state.selectedDonutCat === picked) {
+          state.selectedDonutCat = null;
+        } else {
+          state.selectedDonutCat = picked;
+        }
+        catShowAll = false;
+        slot.innerHTML = renderDonutSectionHtml(state.selectedDonutCat);
+        bindDonutEvents();
+      });
+    });
+    $('cat-drill-close')?.addEventListener('click', () => {
+      state.selectedDonutCat = null;
+      catShowAll = false;
+      slot.innerHTML = renderDonutSectionHtml(null);
+      bindDonutEvents();
+    });
+    $('cat-drill-more')?.addEventListener('click', () => {
+      catShowAll = true;
+      slot.innerHTML = renderDonutSectionHtml(state.selectedDonutCat);
+      bindDonutEvents();
+    });
+    slot.querySelectorAll('[data-cat-date]').forEach((btn) => {
+      btn.addEventListener('click', () => openDay(btn.dataset.catDate));
+    });
+  };
+  bindDonutEvents();
+
   const bindSkillTreeEvents = () => {
     $('skill-tree-stage')?.querySelectorAll('.sk-node').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1903,9 +2135,24 @@ function renderStats() {
 }
 
 /* ===========================
-   IN-APP HISTORY STACK (Swipe-Back Returns to Previous View Instead of Exiting PWA)
+   IN-APP HISTORY STACK + SCROLL RESTORATION
    =========================== */
 let lastExitWarnAt = 0;
+
+function getScrollKey(view = state.activeView, bookYm = state.openBookYm) {
+  return view === 'calendar' ? `calendar:${bookYm || 'shelf'}` : view;
+}
+
+function saveCurrentScroll() {
+  state.scrollPositions[getScrollKey()] = window.scrollY || 0;
+}
+
+function restoreViewScroll(view = state.activeView, bookYm = state.openBookYm) {
+  const y = state.scrollPositions[getScrollKey(view, bookYm)] || 0;
+  requestAnimationFrame(() => {
+    window.scrollTo({ top: y, behavior: 'instant' });
+  });
+}
 
 function getNavSnapshot() {
   return {
@@ -1965,6 +2212,7 @@ function initHistoryNavigation() {
     }
 
     if (st.app === 'my-ai-diary') {
+      saveCurrentScroll();
       const targetView = st.view || 'feed';
       const targetDate = st.date || state.currentDate;
       const dateChanged = targetDate && targetDate !== state.currentDate;
@@ -1975,16 +2223,20 @@ function initHistoryNavigation() {
         state.calYear = Number(targetDate.slice(0, 4));
         state.calMonth = Number(targetDate.slice(5, 7)) - 1;
       }
-      switchView(targetView, { recordHistory: false });
+      switchView(targetView, { recordHistory: false, restoreScroll: true, skipScrollSave: true });
       if (targetView === 'feed' && (dateChanged || !$('today-canvas')?.querySelector('.hero-card'))) {
         await renderTodayView();
+        restoreViewScroll(targetView, state.openBookYm);
       }
     }
   });
 }
 
-function switchView(viewName, { recordHistory = true } = {}) {
+function switchView(viewName, { recordHistory = true, restoreScroll = false, skipScrollSave = false } = {}) {
   const prevView = state.activeView;
+  if (!skipScrollSave && prevView !== viewName) {
+    saveCurrentScroll();
+  }
   state.activeView = viewName;
   document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
   $(`view-${viewName}`)?.classList.add('active');
@@ -2002,7 +2254,11 @@ function switchView(viewName, { recordHistory = true } = {}) {
   if (recordHistory && prevView !== viewName) {
     pushNavState();
   }
-  window.scrollTo({ top: 0 });
+  if (restoreScroll) {
+    restoreViewScroll(viewName, state.openBookYm);
+  } else {
+    window.scrollTo({ top: 0 });
+  }
 }
 
 function applyTheme(theme) {
@@ -2195,5 +2451,6 @@ function initEvents() {
 }
 
 initEvents();
+initTodaySwipeGesture();
 initHistoryNavigation();
 loadIndex();
