@@ -14,6 +14,16 @@ import {
   testAiConnection,
   renderAiMarkdown,
 } from './ai.js';
+import {
+  S3_PRESETS,
+  getPhotoStorageConfig,
+  savePhotoStorageConfig,
+  isPhotoStorageConfigured,
+  resolvePhotoUrl,
+  uploadDiaryPhoto,
+  deleteDiaryPhoto,
+  testPhotoStorageConnection,
+} from './storage.js';
 
 const STORAGE_KEYS = {
   CONFIG: 'my_ai_diary_gh_config_v1',
@@ -21,6 +31,7 @@ const STORAGE_KEYS = {
   DAY_PREFIX: 'my_ai_diary_day_v1_',
   NOTE_PREFIX: 'my_ai_diary_note_v1_',
   NOTE_MOOD_PREFIX: 'my_ai_diary_note_mood_v1_',
+  PHOTO_PREFIX: 'my_ai_diary_photos_v1_',
   STAR_PREFIX: 'my_ai_diary_star_v1_',
   NOTE_META: 'my_ai_diary_note_meta_v1',
   THEME: 'my_ai_diary_theme_v1',
@@ -196,6 +207,25 @@ function getStarredDatesSet() {
   return set;
 }
 
+function getDayPhotos(dateStr) {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.PHOTO_PREFIX + dateStr);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveDayPhotos(dateStr, photos) {
+  if (Array.isArray(photos) && photos.length) {
+    localStorage.setItem(STORAGE_KEYS.PHOTO_PREFIX + dateStr, JSON.stringify(photos));
+  } else {
+    localStorage.removeItem(STORAGE_KEYS.PHOTO_PREFIX + dateStr);
+  }
+  setNoteUpdatedAt(dateStr);
+}
+
 function getNotedDatesSet() {
   const set = new Set();
   for (let i = 0; i < localStorage.length; i++) {
@@ -203,8 +233,158 @@ function getNotedDatesSet() {
     if (k && k.startsWith(STORAGE_KEYS.NOTE_PREFIX) && (localStorage.getItem(k) || '').trim()) {
       set.add(k.slice(STORAGE_KEYS.NOTE_PREFIX.length));
     }
+    if (k && k.startsWith(STORAGE_KEYS.PHOTO_PREFIX)) {
+      const dt = k.slice(STORAGE_KEYS.PHOTO_PREFIX.length);
+      if (getDayPhotos(dt).length) set.add(dt);
+    }
   }
   return set;
+}
+
+function openPhotoLightbox(url) {
+  const dialog = $('photo-lightbox');
+  if (!dialog || !url) return;
+  const closeBox = () => {
+    if (dialog.open) {
+      dialog.classList.remove('open');
+      setTimeout(() => {
+        if (dialog.open) dialog.close();
+      }, 170);
+    }
+  };
+  dialog.innerHTML = `
+    <div class="photo-lightbox-inner">
+      <button type="button" class="photo-lightbox-close" id="photo-lightbox-close" aria-label="关闭大图">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+      <img class="photo-lightbox-img" src="${escapeHtml(url)}" alt="手记大图" />
+    </div>
+  `;
+  dialog.querySelector('#photo-lightbox-close')?.addEventListener('click', closeBox);
+  dialog.querySelector('.photo-lightbox-inner')?.addEventListener('click', (e) => {
+    if (e.target.classList.contains('photo-lightbox-inner') || e.target.classList.contains('photo-lightbox-img')) {
+      closeBox();
+    }
+  });
+  dialog.oncancel = (e) => {
+    e.preventDefault();
+    closeBox();
+  };
+  if (!dialog.open) dialog.showModal();
+  requestAnimationFrame(() => dialog.classList.add('open'));
+}
+
+function renderPhotoGridHtml(photos, { editable = false } = {}) {
+  if (!Array.isArray(photos) || !photos.length) return '';
+  const gridCls = photos.length === 1 ? 'single' : photos.length === 3 ? 'triple' : '';
+  return `
+    <div class="note-photo-grid ${gridCls}">
+      ${photos
+        .map(
+          (p, i) => `
+          <div class="note-photo-tile" data-photo-idx="${i}">
+            <img class="note-photo-img" data-photo-key="${escapeHtml(p.key || '')}" alt="手记配图 ${i + 1}" loading="lazy" decoding="async" />
+            ${editable ? `<button type="button" class="note-photo-del" data-photo-del="${i}" aria-label="删除照片">×</button>` : ''}
+          </div>
+        `
+        )
+        .join('')}
+    </div>
+  `;
+}
+
+function hydratePhotoGrid(container, dateStr, { editable = false, onChanged } = {}) {
+  if (!container) return;
+  const photos = getDayPhotos(dateStr);
+  if (!photos.length) return;
+
+  container.querySelectorAll('.note-photo-img').forEach(async (img, idx) => {
+    const p = photos[idx];
+    if (!p) return;
+    try {
+      const url = await resolvePhotoUrl(p);
+      if (url) {
+        img.src = url;
+        img.dataset.resolvedUrl = url;
+      }
+    } catch {
+      // ignore resolve error
+    }
+  });
+
+  container.querySelectorAll('.note-photo-tile').forEach((tile) => {
+    tile.addEventListener('click', (e) => {
+      if (e.target.closest('.note-photo-del')) return;
+      const img = tile.querySelector('.note-photo-img');
+      const url = img?.dataset.resolvedUrl || img?.src;
+      if (url) openPhotoLightbox(url);
+    });
+  });
+
+  if (editable) {
+    container.querySelectorAll('.note-photo-del').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const idx = Number(btn.dataset.photoDel);
+        const list = getDayPhotos(dateStr);
+        const [removed] = list.splice(idx, 1);
+        saveDayPhotos(dateStr, list);
+        updateArchiveBadge();
+        if (onChanged) onChanged();
+        if (removed?.key) deleteDiaryPhoto(removed.key);
+        pushNoteToGithub(dateStr, { silent: true });
+        showToast('已删除配图');
+      });
+    });
+  }
+}
+
+async function handlePhotoFilesUpload(dateStr, files, { onDone } = {}) {
+  const arr = Array.from(files || []).filter((f) => f && f.type.startsWith('image/'));
+  if (!arr.length) return;
+  if (!isPhotoStorageConfigured()) {
+    showToast('请先在「设置 → 云相册存储」配置免费图床', 3000);
+    state.settingsOrigin = {
+      view: state.activeView,
+      bookYm: state.openBookYm,
+      label: '手记',
+    };
+    switchView('settings', { preserveSettingsOrigin: true });
+    return;
+  }
+
+  const existing = getDayPhotos(dateStr);
+  const remain = Math.max(0, 4 - existing.length);
+  if (remain <= 0) {
+    showToast('每天最多配 4 张图');
+    return;
+  }
+  const batch = arr.slice(0, remain);
+  let uploaded = 0;
+
+  for (let i = 0; i < batch.length; i++) {
+    showToast(`正在压缩并上传第 ${i + 1}/${batch.length} 张…`, 4000);
+    try {
+      const meta = await uploadDiaryPhoto(dateStr, batch[i]);
+      existing.push(meta);
+      saveDayPhotos(dateStr, existing);
+      uploaded++;
+    } catch (err) {
+      showToast(err.message || '图片上传失败', 3600);
+      break;
+    }
+  }
+
+  if (uploaded > 0) {
+    updateArchiveBadge();
+    if (onDone) onDone();
+    const res = await pushNoteToGithub(dateStr, { silent: true });
+    if (res.ok) {
+      showToast(`已上传 ${uploaded} 张配图并同步索引`);
+    } else {
+      showToast(`已上传 ${uploaded} 张配图到云端`);
+    }
+  }
 }
 
 function updateArchiveBadge() {
@@ -286,11 +466,15 @@ async function syncNotesFromRemote() {
       if (!item || typeof item !== 'object') continue;
       const localTs = metaMap[dt] ? Date.parse(metaMap[dt]) : 0;
       const remoteTs = item.updatedAt ? Date.parse(item.updatedAt) : 0;
-      const hasLocal = Boolean(getUserNote(dt) || isDayStarred(dt));
+      const hasLocal = Boolean(getUserNote(dt) || isDayStarred(dt) || getDayPhotos(dt).length);
       const shouldTake = !hasLocal || (remoteTs && remoteTs > localTs);
       if (shouldTake) {
         if (item.text) localStorage.setItem(STORAGE_KEYS.NOTE_PREFIX + dt, item.text);
         if (item.mood) saveNoteMood(dt, item.mood);
+        if (Array.isArray(item.photos)) {
+          if (item.photos.length) localStorage.setItem(STORAGE_KEYS.PHOTO_PREFIX + dt, JSON.stringify(item.photos));
+          else localStorage.removeItem(STORAGE_KEYS.PHOTO_PREFIX + dt);
+        }
         if (item.reply) saveNoteReply(dt, item.reply);
         if (typeof item.starred === 'boolean') {
           if (item.starred) localStorage.setItem(STORAGE_KEYS.STAR_PREFIX + dt, '1');
@@ -318,14 +502,16 @@ async function pushNoteToGithub(dateStr, { silent = false } = {}) {
     const notes = { ...(remote?.payload?.notes || {}) };
     const text = getUserNote(dateStr);
     const mood = getNoteMood(dateStr);
+    const photos = getDayPhotos(dateStr);
     const reply = getNoteReply(dateStr);
     const starred = isDayStarred(dateStr);
     const nowIso = new Date().toISOString();
 
-    if (text || reply || starred) {
+    if (text || reply || starred || photos.length) {
       notes[dateStr] = {
         text,
         ...(mood ? { mood } : {}),
+        ...(photos.length ? { photos } : {}),
         reply,
         ...(starred ? { starred: true } : {}),
         updatedAt: nowIso,
@@ -1011,6 +1197,7 @@ function renderDateStripHtml() {
 
 function renderMyNoteBlock(dateStr, isEditing = false, replyStreamingText = null) {
   const saved = getUserNote(dateStr);
+  const photos = getDayPhotos(dateStr);
   const reply = replyStreamingText !== null ? replyStreamingText : getNoteReply(dateStr);
   const monthNum = (dateStr || '2026-12-01').slice(5, 7);
 
@@ -1021,26 +1208,34 @@ function renderMyNoteBlock(dateStr, isEditing = false, replyStreamingText = null
           <span class="my-note-label">写一句此刻的想法</span>
         </div>
         <textarea class="my-note-textarea" id="my-note-input" placeholder="今天还有什么想补充的小情绪或备忘…">${escapeHtml(saved)}</textarea>
+        ${renderPhotoGridHtml(photos, { editable: true })}
         <div class="my-note-actions">
+          <input type="file" id="note-photo-file" accept="image/*" multiple class="hidden" />
+          <button type="button" class="note-photo-add-btn" id="note-photo-add" ${photos.length >= 4 ? 'disabled' : ''}>📷 配图${photos.length ? ` (${photos.length}/4)` : ''}</button>
           <button type="button" class="note-btn-cancel" id="note-cancel">取消</button>
           <button type="button" class="note-btn-save" id="note-save">保存</button>
         </div>
       </div>
     `;
   }
-  if (saved) {
+  if (saved || photos.length) {
     return `
       <div class="my-note-card">
         <div class="my-note-head">
           <span class="my-note-label">我的补记</span>
           <div class="my-note-head-actions">
-            <button type="button" class="my-note-ai-btn" id="note-ai-reply-btn" ${replyStreamingText !== null ? 'disabled' : ''}>
-              ${replyStreamingText !== null ? '正在回信…' : reply ? '✦ 换一句回信' : '✦ 让搭档回一句'}
-            </button>
+            ${
+              saved
+                ? `<button type="button" class="my-note-ai-btn" id="note-ai-reply-btn" ${replyStreamingText !== null ? 'disabled' : ''}>
+                    ${replyStreamingText !== null ? '正在回信…' : reply ? '✦ 换一句回信' : '✦ 让搭档回一句'}
+                  </button>`
+                : ''
+            }
             <button type="button" class="my-note-edit-btn" id="note-edit">编辑</button>
           </div>
         </div>
-        <p class="my-note-content">${escapeHtml(saved)}</p>
+        ${saved ? `<p class="my-note-content">${escapeHtml(saved)}</p>` : ''}
+        ${renderPhotoGridHtml(photos, { editable: false })}
         ${
           reply
             ? `<div class="note-ai-reply">
@@ -1055,20 +1250,29 @@ function renderMyNoteBlock(dateStr, isEditing = false, replyStreamingText = null
       </div>
     `;
   }
-  return `<button type="button" class="my-note-trigger" id="note-add">+ 补一句此刻的想法（可让搭档回信）…</button>`;
+  return `<button type="button" class="my-note-trigger" id="note-add">+ 补一句此刻的想法或配图（可让搭档回信）…</button>`;
 }
 
 function bindMyNoteEvents(dateStr) {
   const slot = $('my-note-slot');
   if (!slot) return;
+  const isEditing = Boolean($('my-note-input'));
   const rerender = (editing, streamingText = null) => {
     slot.innerHTML = renderMyNoteBlock(dateStr, editing, streamingText);
     bindMyNoteEvents(dateStr);
     if (editing) $('my-note-input')?.focus();
   };
+  hydratePhotoGrid(slot, dateStr, { editable: isEditing, onChanged: () => rerender(isEditing) });
   $('note-add')?.addEventListener('click', () => rerender(true));
   $('note-edit')?.addEventListener('click', () => rerender(true));
   $('note-cancel')?.addEventListener('click', () => rerender(false));
+  $('note-photo-add')?.addEventListener('click', () => $('note-photo-file')?.click());
+  $('note-photo-file')?.addEventListener('change', async (e) => {
+    const draft = $('my-note-input')?.value;
+    if (typeof draft === 'string') saveUserNote(dateStr, draft);
+    await handlePhotoFilesUpload(dateStr, e.target.files, { onDone: () => rerender(true) });
+    e.target.value = '';
+  });
   $('note-save')?.addEventListener('click', async () => {
     const val = $('my-note-input')?.value || '';
     saveUserNote(dateStr, val);
@@ -1125,10 +1329,12 @@ function renderBlankLifeDayView(dateStr, { isEditing = null, replyStreamingText 
   const canvas = $('today-canvas');
   if (!canvas) return;
   const saved = getUserNote(dateStr);
+  const photos = getDayPhotos(dateStr);
   const reply = replyStreamingText !== null ? replyStreamingText : getNoteReply(dateStr);
   const starred = isDayStarred(dateStr);
   const currentMood = getNoteMood(dateStr) || LIFE_MOODS[1];
-  const editing = isEditing !== null ? isEditing : !saved;
+  const hasContent = Boolean(saved || photos.length);
+  const editing = isEditing !== null ? isEditing : !hasContent;
   const weekday = getWeekdayLabel(dateStr);
   const monthNum = (dateStr || '2026-12-01').slice(5, 7);
 
@@ -1144,21 +1350,29 @@ function renderBlankLifeDayView(dateStr, { isEditing = null, replyStreamingText 
 
   const bodyHtml = editing
     ? `
-      <h1 class="life-heading">${saved ? '编辑生活随笔' : '这一天还没留下 AI 记录'}</h1>
-      <p class="life-sub">选个心情，随手记两句今天的生活碎片、美食或小确幸</p>
+      <h1 class="life-heading">${hasContent ? '编辑生活随笔' : '这一天还没留下 AI 记录'}</h1>
+      <p class="life-sub">选个心情，随手记两句生活碎片或配几张照片</p>
       <div class="life-mood-row">${moodPillsHtml}</div>
       <textarea class="my-note-textarea" id="life-note-input" rows="4" placeholder="今天发生了什么有意思的小事？">${escapeHtml(saved)}</textarea>
+      ${renderPhotoGridHtml(photos, { editable: true })}
       <div class="my-note-actions">
-        ${saved ? `<button type="button" class="note-btn-cancel" id="life-cancel">取消</button>` : ''}
+        <input type="file" id="life-photo-file" accept="image/*" multiple class="hidden" />
+        <button type="button" class="note-photo-add-btn" id="life-photo-add" ${photos.length >= 4 ? 'disabled' : ''}>📷 配图${photos.length ? ` (${photos.length}/4)` : ''}</button>
+        ${hasContent ? `<button type="button" class="note-btn-cancel" id="life-cancel">取消</button>` : ''}
         <button type="button" class="note-btn-save" id="life-save">保存并同步</button>
       </div>
     `
     : `
-      <p class="life-note-body">${escapeHtml(saved)}</p>
+      ${saved ? `<p class="life-note-body">${escapeHtml(saved)}</p>` : ''}
+      ${renderPhotoGridHtml(photos, { editable: false })}
       <div class="life-actions-bar">
-        <button type="button" class="my-note-ai-btn" id="life-ai-reply-btn" ${replyStreamingText !== null ? 'disabled' : ''}>
-          ${replyStreamingText !== null ? '正在回信…' : reply ? '✦ 换一句回信' : '✦ 让搭档回一句'}
-        </button>
+        ${
+          saved
+            ? `<button type="button" class="my-note-ai-btn" id="life-ai-reply-btn" ${replyStreamingText !== null ? 'disabled' : ''}>
+                ${replyStreamingText !== null ? '正在回信…' : reply ? '✦ 换一句回信' : '✦ 让搭档回一句'}
+              </button>`
+            : '<span></span>'
+        }
         <button type="button" class="my-note-edit-btn" id="life-edit">编辑</button>
       </div>
       ${
@@ -1192,6 +1406,10 @@ function renderBlankLifeDayView(dateStr, { isEditing = null, replyStreamingText 
 
   bindDateStripEvents();
   bindDayStarButton(dateStr);
+  hydratePhotoGrid(canvas, dateStr, {
+    editable: editing,
+    onChanged: () => renderBlankLifeDayView(dateStr, { isEditing: editing }),
+  });
 
   canvas.querySelectorAll('.life-mood-pill').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1203,6 +1421,17 @@ function renderBlankLifeDayView(dateStr, { isEditing = null, replyStreamingText 
     });
   });
 
+  $('life-photo-add')?.addEventListener('click', () => $('life-photo-file')?.click());
+  $('life-photo-file')?.addEventListener('change', async (e) => {
+    const draft = $('life-note-input')?.value;
+    if (typeof draft === 'string') saveUserNote(dateStr, draft);
+    saveNoteMood(dateStr, selectedMood);
+    await handlePhotoFilesUpload(dateStr, e.target.files, {
+      onDone: () => renderBlankLifeDayView(dateStr, { isEditing: true }),
+    });
+    e.target.value = '';
+  });
+
   $('life-edit')?.addEventListener('click', () => {
     renderBlankLifeDayView(dateStr, { isEditing: true });
     $('life-note-input')?.focus();
@@ -1212,20 +1441,21 @@ function renderBlankLifeDayView(dateStr, { isEditing = null, replyStreamingText 
   });
   $('life-save')?.addEventListener('click', async () => {
     const val = $('life-note-input')?.value || '';
+    const hasPhotos = getDayPhotos(dateStr).length > 0;
     saveUserNote(dateStr, val);
-    if (val.trim()) saveNoteMood(dateStr, selectedMood);
+    if (val.trim() || hasPhotos) saveNoteMood(dateStr, selectedMood);
     else {
       saveNoteMood(dateStr, null);
       saveNoteReply(dateStr, '');
     }
     updateArchiveBadge();
-    renderBlankLifeDayView(dateStr, { isEditing: !val.trim() });
+    renderBlankLifeDayView(dateStr, { isEditing: !(val.trim() || hasPhotos) });
     const cfg = getGithubConfig();
     if (cfg.token && cfg.repo) {
-      showToast(val.trim() ? '已保存，正在同步到 GitHub…' : '已清空，正在同步到 GitHub…', 1600);
+      showToast(val.trim() || hasPhotos ? '已保存，正在同步到 GitHub…' : '已清空，正在同步到 GitHub…', 1600);
       await pushNoteToGithub(dateStr);
     } else {
-      showToast(val.trim() ? '已保存到本机' : '已清空随笔');
+      showToast(val.trim() || hasPhotos ? '已保存到本机' : '已清空随笔');
     }
   });
   $('life-ai-reply-btn')?.addEventListener('click', async () => {
@@ -1743,15 +1973,17 @@ function openArchiveModal(initialFilter = 'all') {
           .map((dt) => {
             const entry = dayMap.get(dt);
             const note = getUserNote(dt);
+            const photosCount = getDayPhotos(dt).length;
             const reply = getNoteReply(dt);
             const star = starredSet.has(dt);
             const mood = entry?.mood || getNoteMood(dt);
             const weekday = entry?.weekday || getWeekdayLabel(dt);
-            const titleText = note ? note : entry?.title || '星标手记';
+            const titleText = note ? note : photosCount ? `上传了 ${photosCount} 张生活照` : entry?.title || '星标手记';
             const subPrefix = entry ? `${formatShortDate(dt)} ${weekday} · ${entry.title}` : `${formatShortDate(dt)} ${weekday} · 生活随笔`;
             const badges = [
               star ? '★' : '',
               note ? '✎' : '',
+              photosCount ? '🖼' : '',
               reply ? '✦' : '',
             ]
               .filter(Boolean)
@@ -3511,6 +3743,79 @@ function initEvents() {
       showToast('AI 接口连接成功');
     } catch (err) {
       $('ai-form-feedback').textContent = `❌ ${err.message}`;
+    }
+  });
+
+  // S3-Compatible Free Photo Storage Settings
+  const syncS3FormUI = (s3Cfg) => {
+    const presetMeta = S3_PRESETS[s3Cfg.preset] || S3_PRESETS.custom;
+    if ($('input-s3-endpoint')) $('input-s3-endpoint').value = s3Cfg.endpoint || '';
+    if ($('input-s3-region')) $('input-s3-region').value = s3Cfg.region || '';
+    if ($('input-s3-bucket')) $('input-s3-bucket').value = s3Cfg.bucket || '';
+    if ($('input-s3-ak')) $('input-s3-ak').value = s3Cfg.accessKey || '';
+    if ($('input-s3-sk')) $('input-s3-sk').value = s3Cfg.secretKey || '';
+    if ($('input-s3-public')) $('input-s3-public').value = s3Cfg.publicUrl || '';
+    if ($('s3-preset-hint')) $('s3-preset-hint').textContent = presetMeta.hint || '';
+    document.querySelectorAll('#s3-preset-chips .preset-chip').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.s3Preset === s3Cfg.preset);
+    });
+  };
+
+  let draftS3Cfg = getPhotoStorageConfig();
+  syncS3FormUI(draftS3Cfg);
+
+  document.querySelectorAll('#s3-preset-chips .preset-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pKey = btn.dataset.s3Preset;
+      const preset = S3_PRESETS[pKey];
+      if (!preset) return;
+      draftS3Cfg = {
+        ...draftS3Cfg,
+        preset: pKey,
+        endpoint: preset.endpoint || (pKey === 'custom' ? '' : draftS3Cfg.endpoint),
+        region: preset.region || draftS3Cfg.region,
+        pathStyle: preset.pathStyle,
+      };
+      syncS3FormUI(draftS3Cfg);
+    });
+  });
+
+  const readS3FormValues = () => {
+    const preset = S3_PRESETS[draftS3Cfg.preset] || S3_PRESETS.custom;
+    return {
+      preset: draftS3Cfg.preset,
+      endpoint: ($('input-s3-endpoint')?.value || '').trim(),
+      region: ($('input-s3-region')?.value || '').trim() || 'auto',
+      bucket: ($('input-s3-bucket')?.value || '').trim(),
+      accessKey: ($('input-s3-ak')?.value || '').trim(),
+      secretKey: ($('input-s3-sk')?.value || '').trim(),
+      publicUrl: ($('input-s3-public')?.value || '').trim(),
+      pathStyle: preset.pathStyle,
+    };
+  };
+
+  $('photo-storage-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const next = readS3FormValues();
+    savePhotoStorageConfig(next);
+    draftS3Cfg = next;
+    $('s3-form-feedback').textContent = isPhotoStorageConfigured(next)
+      ? '已保存！现在可以在任意手记的「我的补记」或空白天生活随笔里点 📷 配图啦。'
+      : '已保存，但请补全 Endpoint、Bucket、Access Key 和 Secret Key。';
+    showToast('云相册配置已保存');
+  });
+
+  $('btn-s3-test')?.addEventListener('click', async () => {
+    const next = readS3FormValues();
+    savePhotoStorageConfig(next);
+    draftS3Cfg = next;
+    $('s3-form-feedback').textContent = '正在测试云存储上传权限与 CORS…';
+    try {
+      await testPhotoStorageConnection(next);
+      $('s3-form-feedback').textContent = '✅ 连接与上传测试通过！可以直接在手记里传照片了。';
+      showToast('云相册连接成功');
+    } catch (err) {
+      $('s3-form-feedback').textContent = `❌ ${err.message}`;
     }
   });
 
