@@ -804,7 +804,7 @@ function getThemeCharts() {
   };
 }
 
-function renderActivityCurveSvg(hourly = [], peakHour = null) {
+function renderActivityCurveSvg(hourly = [], peakHour = null, activeWindow = '') {
   const arr = Array.isArray(hourly) && hourly.length === 24 ? hourly : new Array(24).fill(0);
   const maxVal = Math.max(1, ...arr);
   const W = 320;
@@ -833,11 +833,12 @@ function renderActivityCurveSvg(hourly = [], peakHour = null) {
   const gradId = `curveGrad_${Math.random().toString(36).slice(2, 7)}`;
   const lineId = `curveLine_${Math.random().toString(36).slice(2, 7)}`;
   const tc = getThemeCharts();
+  const windowText = activeWindow ? `活跃 ${escapeHtml(activeWindow.replace('-', '–'))}` : '今日活跃曲线';
 
   return `
     <div class="curve-box">
       <div class="curve-head">
-        <span>今日活跃曲线</span>
+        <span>${windowText}</span>
         <span class="curve-peak">${peakHour ? `高峰 ${escapeHtml(peakHour)}` : '平静的一天'}</span>
       </div>
       <svg class="curve-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
@@ -1130,9 +1131,10 @@ async function renderTodayView({ forceRemote = false } = {}) {
         ${strip.html}
         <section class="hero-card">
           <div class="hero-top">
-            <span class="hero-date">${escapeHtml(formatShortDate(entry.date))} · ${escapeHtml(entry.weekday || '')}${entry.activeWindow ? ` · ${escapeHtml(entry.activeWindow.replace('-', '–'))}` : ''}</span>
+            <span class="hero-date">${escapeHtml(formatShortDate(entry.date))} · ${escapeHtml(entry.weekday || '')}</span>
             <span class="hero-mood">${escapeHtml(entry.mood?.emoji || '✨')} ${escapeHtml(entry.mood?.label || '')}</span>
           </div>
+          <h1 class="hero-title">${escapeHtml(entry.title)}</h1>
           <div class="hero-metrics-bar" aria-label="今日数据">
             <div class="hero-metric-item">
               <div class="hero-metric-val">${st.userMessages || 0}<span class="hero-metric-unit">次</span></div>
@@ -1147,11 +1149,7 @@ async function renderTodayView({ forceRemote = false } = {}) {
               <div class="hero-metric-lbl">完成事项</div>
             </div>
           </div>
-          ${renderActivityCurveSvg(entry.hourlyActivity, entry.peakHour)}
-          <div class="hero-story">
-            <h1 class="hero-title">${escapeHtml(entry.title)}</h1>
-            <p class="hero-summary">${escapeHtml(entry.journal || '')}</p>
-          </div>
+          ${renderActivityCurveSvg(entry.hourlyActivity, entry.peakHour, entry.activeWindow)}
         </section>
       </div>
 

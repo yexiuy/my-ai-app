@@ -490,7 +490,7 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .hero-date {
@@ -521,32 +521,15 @@ textarea:focus-visible {
 }
 
 .hero-title {
-  margin: 0 0 7px;
-  font-size: 19px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.38;
+  margin: 0 0 14px;
+  font-size: 19.5px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.36;
   color: var(--hero-ink);
 }
 
-.hero-summary {
-  margin: 0;
-  font-size: 13.6px;
-  line-height: 1.7;
-  color: var(--hero-ink-sub);
-}
-
-.hero-story {
-  margin-top: 15px;
-  padding-top: 15px;
-  border-top: 0.5px solid var(--hero-divider);
-}
-
-[data-theme="dark"] .hero-story {
-  border-top-color: var(--hero-divider);
-}
-
-/* Frameless Seamless SVG Activity Curve directly on Mint Hero */
+/* Frameless Seamless SVG Activity Curve directly on Hero */
 .curve-box {
   background: transparent;
   border: none;
@@ -590,10 +573,11 @@ textarea:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-/* 2. Top Spotlight 3-Column Metrics Fused Directly into Hero (Centered!) */
+/* 2. Spotlight 3-Column Metrics Fused Directly into Hero (Centered!) */
 .hero-metrics-bar {
-  margin-top: 4px;
-  padding: 2px 0 0;
+  margin-top: 0;
+  padding: 13px 0 2px;
+  border-top: 0.5px solid var(--hero-divider);
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
