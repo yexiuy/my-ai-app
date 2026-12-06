@@ -1099,7 +1099,7 @@ function getThemeCharts() {
       donut: ['#5BE4AC', '#61BFF3', '#FFCC43', '#A4B1C4', '#2EC98C', '#38A2E0'],
       skillBranches: {
         agent: { color: '#02FFFE', text: '#02FFFE', onSolid: '#00081E' },
-        commerce: { color: '#FF5C72', text: '#FF8596', onSolid: '#FFFFFF' },
+        commerce: { color: '#F30606', text: '#FF5252', onSolid: '#FFFFFF' },
         data: { color: '#AE6ECE', text: '#CC92E8', onSolid: '#00081E' },
         builder: { color: '#5E8BFF', text: '#86AAFF', onSolid: '#00081E' },
       },
