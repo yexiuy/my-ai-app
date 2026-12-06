@@ -1253,8 +1253,10 @@ function renderMyNoteBlock(dateStr, isEditing = false, replyStreamingText = null
         <textarea class="my-note-textarea" id="my-note-input" placeholder="今天还有什么想补充的小情绪或备忘…">${escapeHtml(saved)}</textarea>
         ${renderPhotoGridHtml(photos, { editable: true })}
         <div class="my-note-actions">
-          <input type="file" id="note-photo-file" accept="image/*" multiple class="sr-only-file" />
-          <label for="note-photo-file" class="note-photo-add-btn ${photos.length >= 4 ? 'disabled' : ''}" id="note-photo-add">📷 配图${photos.length ? ` (${photos.length}/4)` : ''}</label>
+          <div class="note-photo-add-btn ${photos.length >= 4 ? 'disabled' : ''}" id="note-photo-add">
+            <span>📷 配图${photos.length ? ` (${photos.length}/4)` : ''}</span>
+            <input type="file" id="note-photo-file" accept="image/*" multiple class="photo-file-overlay" aria-label="选择照片" ${photos.length >= 4 ? 'disabled' : ''} />
+          </div>
           <button type="button" class="note-btn-cancel" id="note-cancel">取消</button>
           <button type="button" class="note-btn-save" id="note-save">保存</button>
         </div>
@@ -1326,7 +1328,7 @@ function bindMyNoteEvents(dateStr) {
     bringNoteCardIntoView(slot.querySelector('.my-note-card'));
   });
 
-  $('note-photo-add')?.addEventListener('click', (e) => {
+  $('note-photo-file')?.addEventListener('click', (e) => {
     const fallbackToken = getGithubConfig().token || '';
     if (!isPhotoRepoConfigured(getPhotoRepoConfig(), fallbackToken)) {
       e.preventDefault();
@@ -1426,8 +1428,10 @@ function renderBlankLifeDayView(dateStr, { isEditing = null, replyStreamingText 
       <textarea class="my-note-textarea" id="life-note-input" rows="4" placeholder="今天发生了什么有意思的小事？">${escapeHtml(saved)}</textarea>
       ${renderPhotoGridHtml(photos, { editable: true })}
       <div class="my-note-actions">
-        <input type="file" id="life-photo-file" accept="image/*" multiple class="sr-only-file" />
-        <label for="life-photo-file" class="note-photo-add-btn ${photos.length >= 4 ? 'disabled' : ''}" id="life-photo-add">📷 配图${photos.length ? ` (${photos.length}/4)` : ''}</label>
+        <div class="note-photo-add-btn ${photos.length >= 4 ? 'disabled' : ''}" id="life-photo-add">
+          <span>📷 配图${photos.length ? ` (${photos.length}/4)` : ''}</span>
+          <input type="file" id="life-photo-file" accept="image/*" multiple class="photo-file-overlay" aria-label="选择照片" ${photos.length >= 4 ? 'disabled' : ''} />
+        </div>
         ${hasContent ? `<button type="button" class="note-btn-cancel" id="life-cancel">取消</button>` : ''}
         <button type="button" class="note-btn-save" id="life-save">保存并同步</button>
       </div>
@@ -1508,7 +1512,7 @@ function renderBlankLifeDayView(dateStr, { isEditing = null, replyStreamingText 
     });
   });
 
-  $('life-photo-add')?.addEventListener('click', (e) => {
+  $('life-photo-file')?.addEventListener('click', (e) => {
     const fallbackToken = getGithubConfig().token || '';
     if (!isPhotoRepoConfigured(getPhotoRepoConfig(), fallbackToken)) {
       e.preventDefault();
@@ -1880,7 +1884,7 @@ function initTodaySwipeGesture() {
     'touchstart',
     (e) => {
       if (e.touches.length !== 1) return;
-      if (e.target.closest('textarea, input, button.my-note-edit-btn, .my-note-card')) return;
+      if (e.target.closest('textarea, input, label, button.my-note-edit-btn, .my-note-card, .life-hero-card')) return;
       const t = e.touches[0];
       // Leave 28px safe margin on both edges so system swipe-back never conflicts
       if (t.clientX < 28 || t.clientX > window.innerWidth - 28) return;

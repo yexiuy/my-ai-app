@@ -181,14 +181,15 @@ textarea:focus-visible {
   display: none !important;
 }
 
-.sr-only-file {
-  position: fixed;
-  top: -100px;
-  left: -100px;
-  width: 1px;
-  height: 1px;
+.photo-file-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   opacity: 0;
-  pointer-events: none;
+  cursor: pointer;
+  margin: 0;
+  padding: 0;
 }
 
 body.note-editing .bottom-bar {
@@ -2078,6 +2079,8 @@ body.note-editing .main-content {
 }
 
 .note-photo-add-btn {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   gap: 4px;
