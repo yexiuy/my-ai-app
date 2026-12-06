@@ -5,8 +5,6 @@ import {
   isAiConfigured,
   getSavedChat,
   saveChat,
-  getSavedReports,
-  saveReport,
   getNoteReply,
   saveNoteReply,
   buildChatSystemPrompt,
@@ -22,16 +20,8 @@ const STORAGE_KEYS = {
   INDEX: 'my_ai_diary_index_cache_v1',
   DAY_PREFIX: 'my_ai_diary_day_v1_',
   NOTE_PREFIX: 'my_ai_diary_note_v1_',
+  NOTE_META: 'my_ai_diary_note_meta_v1',
   THEME: 'my_ai_diary_theme_v1',
-};
-
-const CAT_TONE = {
-  '智能体工程': 'indigo',
-  '数据看板': 'teal',
-  '项目开发': 'blue',
-  '跨境业务': 'amber',
-  '深度交流': 'rose',
-  '日常探索': 'teal',
 };
 
 const MONTH_META = {
@@ -59,14 +49,12 @@ const state = {
   calMonth: 11,
   openBookYm: null,
   selectedCalDate: null,
-  aiSubTab: 'chat',
-  aiScopeYm: 'all',
-  aiReportMode: 'letter',
   aiChat: getSavedChat(),
+  aiDraft: '',
   aiBusy: false,
   aiAbort: null,
-  aiStreamingReport: null,
   selectedDonutCat: null,
+  swipeEnterDir: 0,
   scrollPositions: {},
 };
 
@@ -100,12 +88,13 @@ function formatTokenStr(n) {
   return `${t.val}${t.unit}`;
 }
 
-function showToast(msg) {
+function showToast(msg, duration = 2400) {
   const el = $('toast');
+  if (!el) return;
   el.textContent = msg;
-  el.classList.remove('hidden');
+  el.classList.add('visible');
   clearTimeout(showToast._t);
-  showToast._t = setTimeout(() => el.classList.add('hidden'), 2200);
+  showToast._t = setTimeout(() => el.classList.remove('visible'), duration);
 }
 
 function getGithubConfig() {
@@ -122,6 +111,20 @@ function saveGithubConfig(cfg) {
   localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(cfg));
 }
 
+function getNoteMetaMap() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEYS.NOTE_META) || '{}') || {};
+  } catch {
+    return {};
+  }
+}
+
+function setNoteUpdatedAt(dateStr, isoStr = new Date().toISOString()) {
+  const meta = getNoteMetaMap();
+  meta[dateStr] = isoStr;
+  localStorage.setItem(STORAGE_KEYS.NOTE_META, JSON.stringify(meta));
+}
+
 function getUserNote(dateStr) {
   return localStorage.getItem(STORAGE_KEYS.NOTE_PREFIX + dateStr) || '';
 }
@@ -130,6 +133,151 @@ function saveUserNote(dateStr, text) {
   const trimmed = text.trim();
   if (trimmed) localStorage.setItem(STORAGE_KEYS.NOTE_PREFIX + dateStr, trimmed);
   else localStorage.removeItem(STORAGE_KEYS.NOTE_PREFIX + dateStr);
+  setNoteUpdatedAt(dateStr);
+}
+
+function utf8ToBase64(str) {
+  const bytes = new TextEncoder().encode(str);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+
+function base64ToUtf8(b64) {
+  const binary = atob(String(b64 || '').replace(/\s+/g, ''));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+function parseCleanGithubRepo(cfg) {
+  return {
+    cleanRepo: (cfg.repo || '').trim().replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, ''),
+    branch: (cfg.branch || 'main').trim(),
+    token: (cfg.token || '').trim(),
+  };
+}
+
+async function fetchGithubNotesFile(cfg) {
+  const { cleanRepo, branch, token } = parseCleanGithubRepo(cfg);
+  if (!cleanRepo || !token) return null;
+  const url = `https://api.github.com/repos/${cleanRepo}/contents/data/notes.json?ref=${encodeURIComponent(branch)}`;
+  const res = await fetch(url, {
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${token}`,
+      'X-GitHub-Api-Version': '2022-11-28',
+    },
+    cache: 'no-store',
+  });
+  if (res.status === 404) return { sha: null, payload: { updatedAt: null, notes: {} } };
+  if (!res.ok) throw new Error(`GitHub ${res.status}`);
+  const meta = await res.json();
+  const decoded = meta?.content ? JSON.parse(base64ToUtf8(meta.content)) : { updatedAt: null, notes: {} };
+  return {
+    sha: meta.sha || null,
+    payload: {
+      updatedAt: decoded?.updatedAt || null,
+      notes: decoded?.notes && typeof decoded.notes === 'object' ? decoded.notes : {},
+    },
+  };
+}
+
+async function syncNotesFromRemote() {
+  const cfg = getGithubConfig();
+  try {
+    let remoteNotes = null;
+    if (state.mode === 'github' && cfg.token && cfg.repo) {
+      const remote = await fetchGithubNotesFile(cfg);
+      remoteNotes = remote?.payload?.notes || null;
+    } else if (state.mode === 'local') {
+      const localObj = await fetchLocalJson('data/notes.json').catch(() => null);
+      remoteNotes = localObj?.notes || null;
+    }
+    if (!remoteNotes) return;
+
+    const metaMap = getNoteMetaMap();
+    let changedCurrent = false;
+    for (const [dt, item] of Object.entries(remoteNotes)) {
+      if (!item || typeof item !== 'object') continue;
+      const localTs = metaMap[dt] ? Date.parse(metaMap[dt]) : 0;
+      const remoteTs = item.updatedAt ? Date.parse(item.updatedAt) : 0;
+      const localText = getUserNote(dt);
+      const shouldTake = !localText || (remoteTs && remoteTs > localTs);
+      if (shouldTake) {
+        if (item.text) localStorage.setItem(STORAGE_KEYS.NOTE_PREFIX + dt, item.text);
+        if (item.reply) saveNoteReply(dt, item.reply);
+        if (item.updatedAt) setNoteUpdatedAt(dt, item.updatedAt);
+        if (dt === state.currentDate) changedCurrent = true;
+      }
+    }
+    if (changedCurrent && $('my-note-slot')) {
+      $('my-note-slot').innerHTML = renderMyNoteBlock(state.currentDate, false);
+      bindMyNoteEvents(state.currentDate);
+    }
+  } catch {
+    // Silent: remote notes sync is best-effort
+  }
+}
+
+async function pushNoteToGithub(dateStr, { silent = false } = {}) {
+  const cfg = getGithubConfig();
+  const { cleanRepo, branch, token } = parseCleanGithubRepo(cfg);
+  if (!cleanRepo || !token) return { ok: false, reason: 'no_token' };
+
+  const attemptPut = async () => {
+    const remote = await fetchGithubNotesFile(cfg);
+    const notes = { ...(remote?.payload?.notes || {}) };
+    const text = getUserNote(dateStr);
+    const reply = getNoteReply(dateStr);
+    const nowIso = new Date().toISOString();
+
+    if (text || reply) {
+      notes[dateStr] = { text, reply, updatedAt: nowIso };
+    } else {
+      delete notes[dateStr];
+    }
+
+    const nextPayload = { updatedAt: nowIso, notes };
+    const url = `https://api.github.com/repos/${cleanRepo}/contents/data/notes.json`;
+    const body = {
+      message: `note: update ${dateStr}`,
+      content: utf8ToBase64(JSON.stringify(nextPayload, null, 2) + '\n'),
+      branch,
+      ...(remote?.sha ? { sha: remote.sha } : {}),
+    };
+    const res = await fetch(url, {
+      method: 'PUT',
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+      body: JSON.stringify(body),
+    });
+    return res;
+  };
+
+  try {
+    let res = await attemptPut();
+    if (res.status === 409) {
+      res = await attemptPut();
+    }
+    if (res.ok) {
+      if (!silent) showToast('已保存并同步到 GitHub');
+      return { ok: true };
+    }
+    if (res.status === 403 || res.status === 404) {
+      if (!silent) showToast('已存本地 · 写回 GitHub 需 Token 开启 Contents 读写权限', 3400);
+      return { ok: false, reason: 'readonly' };
+    }
+    if (!silent) showToast(`已存本地 · GitHub 同步返回 ${res.status}`);
+    return { ok: false, reason: `http_${res.status}` };
+  } catch {
+    if (!silent) showToast('已存本地（当前离线，联网后可再点保存同步）');
+    return { ok: false, reason: 'network' };
+  }
 }
 
 async function fetchFromGithub(repoPath, cfg) {
@@ -486,7 +634,8 @@ async function onIndexLoaded() {
   renderAiHub();
   renderStats();
 
-  // Quietly pre-warm the latest 14 days into IndexedDB so date switching is instant!
+  // Quietly sync handwritten notes from remote notes.json & pre-warm latest 14 days
+  syncNotesFromRemote();
   if (days.length) {
     const recent14 = days.slice(0, 14).map((d) => d.date);
     setTimeout(() => enqueuePrefetch(recent14), 250);
@@ -794,7 +943,7 @@ function renderMyNoteBlock(dateStr, isEditing = false, replyStreamingText = null
           reply
             ? `<div class="note-ai-reply">
                 <div class="note-ai-reply-head">
-                  <img class="note-ai-reply-cat" src="./assets/cats/${monthNum}.png?v=v2" alt="小猫搭档" />
+                  <img class="note-ai-reply-cat" src="./assets/cats/${monthNum}.webp?v=v3" width="22" height="22" decoding="async" alt="小猫搭档" />
                   <span>搭档回信</span>
                 </div>
                 <p class="note-ai-reply-text" id="note-ai-reply-text">${escapeHtml(reply)}</p>
@@ -818,12 +967,18 @@ function bindMyNoteEvents(dateStr) {
   $('note-add')?.addEventListener('click', () => rerender(true));
   $('note-edit')?.addEventListener('click', () => rerender(true));
   $('note-cancel')?.addEventListener('click', () => rerender(false));
-  $('note-save')?.addEventListener('click', () => {
+  $('note-save')?.addEventListener('click', async () => {
     const val = $('my-note-input')?.value || '';
     saveUserNote(dateStr, val);
     if (!val.trim()) saveNoteReply(dateStr, '');
     rerender(false);
-    showToast(val.trim() ? '已保存补记' : '已清空补记');
+    const cfg = getGithubConfig();
+    if (cfg.token && cfg.repo) {
+      showToast(val.trim() ? '已保存，正在同步到 GitHub…' : '已清空，正在同步到 GitHub…', 1600);
+      await pushNoteToGithub(dateStr);
+    } else {
+      showToast(val.trim() ? '已保存到本机' : '已清空补记');
+    }
   });
   $('note-ai-reply-btn')?.addEventListener('click', async () => {
     if (!isAiConfigured()) {
@@ -853,7 +1008,9 @@ function bindMyNoteEvents(dateStr) {
         },
       });
       saveNoteReply(dateStr, finalReply);
+      setNoteUpdatedAt(dateStr);
       rerender(false);
+      pushNoteToGithub(dateStr, { silent: true });
     } catch (err) {
       showToast(err.message || '生成回信失败');
       rerender(false);
@@ -917,7 +1074,7 @@ async function renderTodayView({ forceRemote = false } = {}) {
             : '';
 
         return `
-          <div class="topic-row editorial" ${hasExtra ? 'data-expandable="1"' : ''}>
+          <div class="topic-row editorial" ${hasExtra ? 'data-expandable="1" role="button" tabindex="0" aria-expanded="false"' : ''}>
             <div class="topic-body">
               <div class="topic-title-line">
                 <h3 class="topic-title">${escapeHtml(ev.title)}${isWip ? '<span class="topic-wip-dot" title="进行中"></span>' : ''}</h3>
@@ -1013,8 +1170,36 @@ async function renderTodayView({ forceRemote = false } = {}) {
     bindDateStripEvents();
     bindMyNoteEvents(entry.date);
 
+    // Subtle directional entrance after horizontal swipe day switch
+    if (state.swipeEnterDir) {
+      const dir = state.swipeEnterDir;
+      state.swipeEnterDir = 0;
+      const folder = canvas.querySelector('.today-folder');
+      const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (folder && !reduceMotion) {
+        folder.style.transition = 'none';
+        folder.style.opacity = '0.82';
+        folder.style.transform = `translate3d(${dir * 18}px, 0, 0)`;
+        requestAnimationFrame(() => {
+          folder.style.transition = 'transform 220ms var(--ease-out), opacity 180ms ease-out';
+          folder.style.opacity = '1';
+          folder.style.transform = 'translate3d(0, 0, 0)';
+        });
+      }
+    }
+
     canvas.querySelectorAll('.topic-row[data-expandable="1"]').forEach((row) => {
-      row.addEventListener('click', () => row.classList.toggle('expanded'));
+      const toggle = () => {
+        const expanded = row.classList.toggle('expanded');
+        row.setAttribute('aria-expanded', String(expanded));
+      };
+      row.addEventListener('click', toggle);
+      row.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          toggle();
+        }
+      });
     });
 
     // Silently pre-warm neighboring days around currently viewed date
@@ -1137,6 +1322,7 @@ function initTodaySwipeGesture() {
       showToast('已经是第一天了');
       return;
     }
+    state.swipeEnterDir = lastDx > 0 ? -1 : 1;
     openDay(days[nextIdx].date);
   };
 
@@ -1259,12 +1445,19 @@ function renderBookshelfGrid() {
 
   shelfEl.innerHTML = `<div class="books-grid">${cards}</div>`;
   shelfEl.querySelectorAll('.book-slot').forEach((slot) => {
-    slot.addEventListener('click', () => {
+    const openBook = () => {
       saveCurrentScroll();
       state.openBookYm = slot.dataset.ym;
       pushNavState();
       renderBookshelfArea();
       window.scrollTo({ top: 0 });
+    };
+    slot.addEventListener('click', openBook);
+    slot.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openBook();
+      }
     });
   });
 }
@@ -1281,7 +1474,7 @@ function renderOpenedMonthBook(ym) {
   const tok = formatTokens(book.totalTokens);
   const bannerHtml = `
     <div class="book-open-banner">
-      <img class="book-open-cat" src="./assets/cats/${book.month}.png?v=v2" alt="${book.meta.cn}小猫" />
+      <img class="book-open-cat" src="./assets/cats/${book.month}.webp?v=v3" width="48" height="48" decoding="async" alt="${book.meta.cn}小猫" />
       <div>
         <h2 class="book-open-title">${book.year}年${Number(book.month)}月</h2>
         <div class="book-open-stats">${book.days.length} 天 · ${book.totalEvents} 项记录 · ${tok.val}${tok.unit}</div>
@@ -1300,7 +1493,7 @@ function renderOpenedMonthBook(ym) {
             )
             .join('');
           return `
-            <article class="book-day-card" data-date="${escapeHtml(d.date)}">
+            <article class="book-day-card" data-date="${escapeHtml(d.date)}" role="button" tabindex="0">
               <div class="bdc-date-col">
                 <div class="bdc-day">${escapeHtml(dayNum)}</div>
                 <div class="bdc-week">${escapeHtml(d.weekday)}</div>
@@ -1322,6 +1515,12 @@ function renderOpenedMonthBook(ym) {
   el.innerHTML = bannerHtml + bodyHtml;
   el.querySelectorAll('.book-day-card').forEach((card) => {
     card.addEventListener('click', () => openDay(card.dataset.date));
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openDay(card.dataset.date);
+      }
+    });
   });
 }
 
@@ -1348,6 +1547,30 @@ function bindAiDateJumpChips(container) {
   });
 }
 
+function getLatestSubstantialYm() {
+  const days = state.index?.days || [];
+  if (!days.length) return { ym: 'all', label: '近期' };
+  const counts = new Map();
+  for (const d of days) {
+    const ym = d.date.slice(0, 7);
+    counts.set(ym, (counts.get(ym) || 0) + 1);
+  }
+  const sorted = Array.from(counts.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+  const picked = sorted.find(([, cnt]) => cnt >= 5) || sorted[0];
+  const ym = picked[0];
+  return { ym, label: `${Number(ym.slice(5, 7))} 月` };
+}
+
+function scrollChatToBottom(force = false) {
+  if (state.activeView !== 'ai') return;
+  const distFromBottom = document.documentElement.scrollHeight - window.scrollY - window.innerHeight;
+  if (force || distFromBottom < 180) {
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: force ? 'smooth' : 'auto' });
+    });
+  }
+}
+
 function renderAiHub() {
   const canvas = $('ai-canvas');
   if (!canvas) return;
@@ -1360,7 +1583,7 @@ function renderAiHub() {
 
   const contactHeaderHtml = `
     <div class="imsg-header">
-      <img class="imsg-avatar" src="./assets/cats/${latestMonth}.png?v=v2" alt="手记搭档" />
+      <img class="imsg-avatar" src="./assets/cats/${latestMonth}.webp?v=v3" width="52" height="52" decoding="async" alt="手记搭档" />
       <div class="imsg-meta">${totalDays} 天记忆${hasHistory ? ' · <button type="button" class="imsg-clear-link" id="ai-clear-chat">清空</button>' : ''}</div>
     </div>
   `;
@@ -1368,30 +1591,45 @@ function renderAiHub() {
   const threadHtml = hasHistory
     ? `<div class="imsg-thread" id="ai-chat-thread">
         ${state.aiChat
-          .map(
-            (m, idx) => `
+          .map((m, idx) => {
+            const isStreamingThis = state.aiBusy && idx === state.aiChat.length - 1;
+            const showCopy = m.role === 'assistant' && !isStreamingThis && (m.content || '').length > 20;
+            return `
             <div class="imsg-row ${m.role}">
-              <div class="imsg-bubble" id="ai-msg-bubble-${idx}">
-                ${m.role === 'assistant' ? renderAiMarkdown(m.content || '…', validDates) : escapeHtml(m.content)}
+              <div class="imsg-bubble-wrap">
+                <div class="imsg-bubble" id="ai-msg-bubble-${idx}">
+                  ${m.role === 'assistant' ? renderAiMarkdown(m.content || '…', validDates) : escapeHtml(m.content)}
+                </div>
+                ${showCopy ? `<button type="button" class="imsg-copy-btn" data-copy-idx="${idx}">复制</button>` : ''}
               </div>
             </div>
-          `
-          )
+          `;
+          })
           .join('')}
       </div>`
     : `<div class="imsg-thread" id="ai-chat-thread">
         <div class="imsg-row assistant">
-          <div class="imsg-bubble">想翻哪天的记忆，直接问我就好。</div>
+          <div class="imsg-bubble">想翻哪天的记忆，直接问我就好；也可以点下方快捷按钮一键写月度来信或职场复盘。</div>
         </div>
       </div>`;
 
-  const quickChipsHtml = !hasHistory
-    ? `<div class="imsg-quick-row">
-        ${AI_QUICK_CHIPS.map(
-          (c) => `<button type="button" class="imsg-quick-pill" data-quick-q="${escapeHtml(c.query)}">${escapeHtml(c.label)}</button>`
-        ).join('')}
-      </div>`
+  const shortcutPills = `
+    <button type="button" class="imsg-quick-pill featured" data-report-mode="letter" ${state.aiBusy ? 'disabled' : ''}>💌 月度来信</button>
+    <button type="button" class="imsg-quick-pill featured" data-report-mode="work" ${state.aiBusy ? 'disabled' : ''}>📋 职场复盘</button>
+  `;
+
+  const starterPills = !hasHistory
+    ? AI_QUICK_CHIPS.map(
+        (c) => `<button type="button" class="imsg-quick-pill" data-quick-q="${escapeHtml(c.query)}">${escapeHtml(c.label)}</button>`
+      ).join('')
     : '';
+
+  const quickChipsHtml = `
+    <div class="imsg-quick-row">
+      ${shortcutPills}
+      ${starterPills}
+    </div>
+  `;
 
   canvas.innerHTML = `
     <div class="imsg-shell">
@@ -1417,26 +1655,73 @@ function renderAiHub() {
 
   bindAiDateJumpChips(canvas);
 
-  $('ai-clear-chat')?.addEventListener('click', () => {
-    state.aiChat = [];
-    saveChat([]);
-    renderAiHub();
-    showToast('已清空对话');
+  // Two-step confirmation for clearing chat history
+  const clearBtn = $('ai-clear-chat');
+  if (clearBtn) {
+    let confirmTimer = null;
+    clearBtn.addEventListener('click', () => {
+      if (clearBtn.dataset.armed !== '1') {
+        clearBtn.dataset.armed = '1';
+        clearBtn.textContent = '确认清空？';
+        clearBtn.classList.add('armed');
+        clearTimeout(confirmTimer);
+        confirmTimer = setTimeout(() => {
+          clearBtn.dataset.armed = '0';
+          clearBtn.textContent = '清空';
+          clearBtn.classList.remove('armed');
+        }, 3000);
+        return;
+      }
+      clearTimeout(confirmTimer);
+      state.aiChat = [];
+      saveChat([]);
+      renderAiHub();
+      showToast('已清空对话');
+    });
+  }
+
+  canvas.querySelectorAll('.imsg-copy-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const idx = Number(btn.dataset.copyIdx);
+      const txt = state.aiChat[idx]?.content || '';
+      if (!txt) return;
+      try {
+        await navigator.clipboard.writeText(txt);
+        showToast('已复制到剪贴板');
+      } catch {
+        showToast('请长按气泡手动复制');
+      }
+    });
   });
-  canvas.querySelectorAll('.imsg-quick-pill').forEach((btn) => {
+
+  canvas.querySelectorAll('[data-report-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => triggerQuickReport(btn.dataset.reportMode));
+  });
+
+  canvas.querySelectorAll('.imsg-quick-pill[data-quick-q]').forEach((btn) => {
     btn.addEventListener('click', () => sendAiChatMessage(btn.dataset.quickQ));
   });
+
   const input = $('ai-chat-input');
-  input?.addEventListener('input', () => {
-    input.style.height = 'auto';
-    input.style.height = `${Math.min(100, input.scrollHeight)}px`;
-  });
-  input?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      sendAiChatMessage(input.value);
+  if (input) {
+    if (state.aiDraft) {
+      input.value = state.aiDraft;
+      input.style.height = 'auto';
+      input.style.height = `${Math.min(100, input.scrollHeight)}px`;
     }
-  });
+    input.addEventListener('input', () => {
+      state.aiDraft = input.value;
+      input.style.height = 'auto';
+      input.style.height = `${Math.min(100, input.scrollHeight)}px`;
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendAiChatMessage(input.value);
+      }
+    });
+  }
+
   $('ai-send-btn')?.addEventListener('click', () => {
     if (state.aiBusy && state.aiAbort) {
       state.aiAbort.abort();
@@ -1459,12 +1744,16 @@ async function sendAiChatMessage(rawText) {
     return;
   }
 
+  const totalDays = state.index?.summary?.totalDays || state.index?.days?.length || 0;
+  const loadingPlaceholder = `正在检索你的 ${totalDays} 天记忆…`;
+  state.aiDraft = '';
   state.aiBusy = true;
   state.aiAbort = new AbortController();
   state.aiChat.push({ role: 'user', content: query });
   const assistantIdx = state.aiChat.length;
-  state.aiChat.push({ role: 'assistant', content: '正在检索你的 115 天记忆…', recalled: [] });
+  state.aiChat.push({ role: 'assistant', content: loadingPlaceholder, recalled: [] });
   renderAiHub();
+  scrollChatToBottom(true);
 
   const validDates = getValidDatesSet();
   try {
@@ -1493,6 +1782,7 @@ async function sendAiChatMessage(rawText) {
         if (bubble) {
           bubble.innerHTML = renderAiMarkdown(full, validDates);
           bindAiDateJumpChips(bubble);
+          scrollChatToBottom(false);
         }
       },
     });
@@ -1502,7 +1792,7 @@ async function sendAiChatMessage(rawText) {
   } catch (err) {
     if (err.name === 'AbortError') {
       state.aiChat[assistantIdx].content =
-        (state.aiChat[assistantIdx].content || '').replace('正在检索你的 115 天记忆…', '') +
+        (state.aiChat[assistantIdx].content || '').replace(loadingPlaceholder, '') +
         '\n\n*（已停止生成）*';
       saveChat(state.aiChat);
     } else {
@@ -1512,10 +1802,11 @@ async function sendAiChatMessage(rawText) {
     state.aiBusy = false;
     state.aiAbort = null;
     renderAiHub();
+    scrollChatToBottom(false);
   }
 }
 
-async function runSpecialReport() {
+async function triggerQuickReport(mode) {
   if (state.aiBusy) return;
   if (!isAiConfigured()) {
     showToast('请先在「设置」中配置 API Key');
@@ -1527,17 +1818,29 @@ async function runSpecialReport() {
     return;
   }
 
-  const key = `${state.aiReportMode}_${state.aiScopeYm}`;
+  const { ym, label } = getLatestSubstantialYm();
+  const userLabel =
+    mode === 'letter'
+      ? `💌 给我写一封 ${label} 手记来信`
+      : `📋 帮我生成一份 ${label} 职场复盘`;
+  const loadingPlaceholder =
+    mode === 'letter'
+      ? `正在翻阅你 ${label} 的手记，准备写信…`
+      : `正在汇总你 ${label} 的项目交付与踩坑沉淀…`;
+
   state.aiBusy = true;
   state.aiAbort = new AbortController();
-  state.aiStreamingReport = { key, text: '正在翻阅你的手记并整理中…' };
+  state.aiChat.push({ role: 'user', content: userLabel });
+  const assistantIdx = state.aiChat.length;
+  state.aiChat.push({ role: 'assistant', content: loadingPlaceholder });
   renderAiHub();
+  scrollChatToBottom(true);
 
   const validDates = getValidDatesSet();
   try {
     const { systemPrompt, userPrompt } = await buildSpecialReportPrompt({
-      mode: state.aiReportMode,
-      scopeYm: state.aiScopeYm,
+      mode,
+      scopeYm: ym,
       index: state.index,
       loadDayEntry,
       getUserNote,
@@ -1549,45 +1852,38 @@ async function runSpecialReport() {
       signal: state.aiAbort.signal,
       maxTokens: 2400,
       onDelta: (_d, full) => {
-        state.aiStreamingReport = { key, text: full };
-        const body = $('ai-report-body');
-        if (body) {
-          body.innerHTML = renderAiMarkdown(full, validDates);
-          bindAiDateJumpChips(body);
+        state.aiChat[assistantIdx].content = full;
+        const bubble = $(`ai-msg-bubble-${assistantIdx}`);
+        if (bubble) {
+          bubble.innerHTML = renderAiMarkdown(full, validDates);
+          bindAiDateJumpChips(bubble);
+          scrollChatToBottom(false);
         }
       },
     });
 
-    saveReport(key, { text: finalText, mode: state.aiReportMode, scopeYm: state.aiScopeYm });
-    state.aiStreamingReport = null;
-    showToast('已生成并保存到本地');
+    state.aiChat[assistantIdx].content = finalText || '（模型未返回内容）';
+    saveChat(state.aiChat);
   } catch (err) {
-    state.aiStreamingReport = null;
-    showToast(err.message || '生成失败');
+    if (err.name === 'AbortError') {
+      state.aiChat[assistantIdx].content =
+        (state.aiChat[assistantIdx].content || '').replace(loadingPlaceholder, '') +
+        '\n\n*（已停止生成）*';
+      saveChat(state.aiChat);
+    } else {
+      state.aiChat[assistantIdx].content = `⚠️ 生成失败：${err.message}`;
+    }
   } finally {
     state.aiBusy = false;
     state.aiAbort = null;
     renderAiHub();
+    scrollChatToBottom(false);
   }
 }
 
 /* ===========================
    VIEW 4: COLORFUL MEMOIR / STATS
    =========================== */
-const DONUT_COLORS = ['#5BE4AC', '#61BFF3', '#FFCC43', '#181D25', '#22B87D', '#2D95D6'];
-const SKILL_BRANCH_PALETTE = {
-  agent: '#2396DB',
-  commerce: '#D49400',
-  data: '#12A66B',
-  builder: '#36465C',
-};
-const HBAR_GRADIENTS = [
-  'linear-gradient(90deg, #5BE4AC, #22C484)',
-  'linear-gradient(90deg, #61BFF3, #2E97DB)',
-  'linear-gradient(90deg, #FFCC43, #EDA812)',
-  'linear-gradient(90deg, #3B4657, #181D25)',
-  'linear-gradient(90deg, #7CECC0, #38C991)',
-];
 
 function renderDonutSvg(categories, total, colors = getThemeCharts().donut, selectedCat = null) {
   const r = 42;
@@ -1728,10 +2024,9 @@ function renderStats() {
     `;
   };
 
-  // Categories Donut + Interactive Legend & Drill-Down Archive
+  // Categories Donut + Interactive Modal Popup
   const cats = s.categories || [];
   const totalCat = cats.reduce((acc, c) => acc + c.count, 0);
-  let catShowAll = false;
 
   const getMatchesForCategory = (catName) => {
     if (!catName) return [];
@@ -1779,52 +2074,98 @@ function renderStats() {
       })
       .join('');
 
-    let drillHtml = '';
-    if (activeCat) {
-      const catIdx = cats.findIndex((c) => c.category === activeCat);
-      const catColor = tc.donut[(catIdx >= 0 ? catIdx : 0) % tc.donut.length];
-      const matches = getMatchesForCategory(activeCat);
-      const visible = catShowAll ? matches : matches.slice(0, 8);
-      const totalItemsCount = matches.reduce((sum, m) => sum + m.count, 0);
-      const rowsHtml = visible.length
-        ? visible
-            .map(
-              (m) => `
-              <button type="button" class="cat-drill-item" data-cat-date="${escapeHtml(m.date)}">
-                <div class="cat-drill-main">
-                  <div class="cat-drill-title">${escapeHtml(m.hitTitles[0] || m.dayTitle)}${m.count > 1 ? ` <span class="cat-drill-multi">+${m.count - 1}</span>` : ''}</div>
-                  <div class="cat-drill-sub">${escapeHtml(formatShortDate(m.date))} ${escapeHtml(m.weekday)} · ${escapeHtml(m.dayTitle)}</div>
-                </div>
-                <svg class="cat-drill-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-              </button>
-            `
-            )
-            .join('')
-        : `<div class="cat-drill-empty">请点右上角同步按钮拉取最新索引后查看该领域明细</div>`;
-
-      drillHtml = `
-        <div class="cat-drill-panel" style="--cat-col:${catColor}">
-          <div class="cat-drill-head">
-            <span class="cat-drill-label"><span class="legend-dot" style="background:${catColor}"></span>${escapeHtml(activeCat)} · ${matches.length} 天 / ${totalItemsCount} 项</span>
-            <button type="button" class="cat-drill-close" id="cat-drill-close">收起</button>
-          </div>
-          <div class="cat-drill-list">${rowsHtml}</div>
-          ${
-            matches.length > 8 && !catShowAll
-              ? `<button type="button" class="cat-drill-more" id="cat-drill-more">展开全部 ${matches.length} 天</button>`
-              : ''
-          }
-        </div>
-      `;
-    }
-
     return `
       <div class="donut-layout">
         ${renderDonutSvg(cats, totalCat, tc.donut, activeCat)}
         <div class="donut-legend">${legendHtml}</div>
       </div>
-      ${drillHtml}
     `;
+  };
+
+  const closeCategoryModal = () => {
+    const dialog = $('cat-drill-dialog');
+    if (dialog && dialog.open) {
+      dialog.classList.remove('open');
+      setTimeout(() => {
+        if (dialog.open) dialog.close();
+      }, 170);
+    }
+    if (state.selectedDonutCat) {
+      state.selectedDonutCat = null;
+      const slot = $('donut-section-slot');
+      if (slot) {
+        slot.innerHTML = renderDonutSectionHtml(null);
+        bindDonutEvents();
+      }
+    }
+  };
+
+  const openCategoryModal = (catName) => {
+    const dialog = $('cat-drill-dialog');
+    if (!dialog || !catName) return;
+    const catIdx = cats.findIndex((c) => c.category === catName);
+    const catObj = catIdx >= 0 ? cats[catIdx] : { category: catName, count: 0 };
+    const catColor = tc.donut[(catIdx >= 0 ? catIdx : 0) % tc.donut.length];
+    const share = totalCat ? Math.round((catObj.count / totalCat) * 100) : 0;
+    const matches = getMatchesForCategory(catName);
+    const totalItemsCount = matches.reduce((sum, m) => sum + m.count, 0);
+
+    const rowsHtml = matches.length
+      ? matches
+          .map(
+            (m) => `
+            <button type="button" class="cat-drill-item" data-cat-date="${escapeHtml(m.date)}">
+              <div class="cat-drill-main">
+                <div class="cat-drill-title">${escapeHtml(m.hitTitles[0] || m.dayTitle)}${m.count > 1 ? ` <span class="cat-drill-multi">+${m.count - 1}</span>` : ''}</div>
+                <div class="cat-drill-sub">${escapeHtml(formatShortDate(m.date))} ${escapeHtml(m.weekday)} · ${escapeHtml(m.dayTitle)}</div>
+              </div>
+              <svg class="cat-drill-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          `
+          )
+          .join('')
+      : `<div class="cat-drill-empty">请点右上角同步按钮拉取最新索引后查看该领域明细</div>`;
+
+    dialog.innerHTML = `
+      <div class="cat-modal-sheet" style="--cat-col:${catColor}">
+        <div class="cat-modal-head">
+          <div class="cat-modal-title-group">
+            <span class="cat-modal-dot" style="background:${catColor}"></span>
+            <div>
+              <h3 class="cat-modal-title" id="cat-modal-title">${escapeHtml(catName)}</h3>
+              <div class="cat-modal-sub">${matches.length} 天 · ${totalItemsCount || catObj.count} 项 · 占比 ${share}%</div>
+            </div>
+          </div>
+          <button type="button" class="cat-modal-close" id="cat-modal-close" aria-label="关闭弹窗">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div class="cat-modal-body">
+          <div class="cat-drill-list">${rowsHtml}</div>
+        </div>
+      </div>
+    `;
+
+    dialog.querySelector('#cat-modal-close')?.addEventListener('click', closeCategoryModal);
+    dialog.querySelectorAll('[data-cat-date]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const dt = btn.dataset.catDate;
+        if (dialog.open) dialog.close();
+        dialog.classList.remove('open');
+        state.selectedDonutCat = null;
+        openDay(dt);
+      });
+    });
+    dialog.onclick = (e) => {
+      if (e.target === dialog) closeCategoryModal();
+    };
+    dialog.oncancel = (e) => {
+      e.preventDefault();
+      closeCategoryModal();
+    };
+
+    if (!dialog.open) dialog.showModal();
+    requestAnimationFrame(() => dialog.classList.add('open'));
   };
 
   // Model Attendance (supports GPT, Gemini, Claude dynamically)
@@ -1975,7 +2316,7 @@ function renderStats() {
     <!-- 1. Pastel Gradient Milestone Banner + Completion Ring -->
     <section class="memoir-hero">
       <div class="memoir-hero-left">
-        <img class="memoir-cat-avatar" src="./assets/cats/${latestMonth}.png?v=v2" alt="本月小猫" />
+        <img class="memoir-cat-avatar" src="./assets/cats/${latestMonth}.webp?v=v3" width="52" height="52" decoding="async" alt="本月小猫" />
         <div>
           <div class="memoir-eyebrow">陪伴里程碑${s.firstDate ? ` · 始于 ${formatShortDate(s.firstDate)}` : ''}</div>
           <h2 class="memoir-headline">一起走过 ${companionDays} 天</h2>
@@ -2091,29 +2432,11 @@ function renderStats() {
     slot.querySelectorAll('[data-cat]').forEach((el) => {
       el.addEventListener('click', () => {
         const picked = el.dataset.cat;
-        if (state.selectedDonutCat === picked) {
-          state.selectedDonutCat = null;
-        } else {
-          state.selectedDonutCat = picked;
-        }
-        catShowAll = false;
-        slot.innerHTML = renderDonutSectionHtml(state.selectedDonutCat);
+        state.selectedDonutCat = picked;
+        slot.innerHTML = renderDonutSectionHtml(picked);
         bindDonutEvents();
+        openCategoryModal(picked);
       });
-    });
-    $('cat-drill-close')?.addEventListener('click', () => {
-      state.selectedDonutCat = null;
-      catShowAll = false;
-      slot.innerHTML = renderDonutSectionHtml(null);
-      bindDonutEvents();
-    });
-    $('cat-drill-more')?.addEventListener('click', () => {
-      catShowAll = true;
-      slot.innerHTML = renderDonutSectionHtml(state.selectedDonutCat);
-      bindDonutEvents();
-    });
-    slot.querySelectorAll('[data-cat-date]').forEach((btn) => {
-      btn.addEventListener('click', () => openDay(btn.dataset.catDate));
     });
   };
   bindDonutEvents();
@@ -2194,6 +2517,12 @@ function initHistoryNavigation() {
   }
 
   window.addEventListener('popstate', async (e) => {
+    const openDialog = $('cat-drill-dialog');
+    if (openDialog && openDialog.open) {
+      openDialog.classList.remove('open');
+      openDialog.close();
+      state.selectedDonutCat = null;
+    }
     const st = e.state;
     // Reached the exit sentinel -> ask for a second swipe within 2.2s to exit
     if (!st || st.isExitSentinel) {
@@ -2256,6 +2585,8 @@ function switchView(viewName, { recordHistory = true, restoreScroll = false, ski
   }
   if (restoreScroll) {
     restoreViewScroll(viewName, state.openBookYm);
+  } else if (viewName === 'ai' && state.aiChat.length > 0) {
+    requestAnimationFrame(() => window.scrollTo({ top: document.documentElement.scrollHeight }));
   } else {
     window.scrollTo({ top: 0 });
   }
@@ -2269,6 +2600,7 @@ function applyTheme(theme) {
   $('theme-icon-moon').classList.toggle('hidden', !isDark);
   $('toggle-dark-mode').checked = isDark;
   $('theme-color-meta').setAttribute('content', isDark ? '#0A0C0F' : '#FFFFFF');
+  $('apple-status-bar-meta')?.setAttribute('content', isDark ? 'black-translucent' : 'default');
   if (state.index) {
     renderTodayView();
     renderStats();
@@ -2360,16 +2692,33 @@ function initEvents() {
           : '同步失败，请检查仓库名和只读 Token。';
   });
 
-  $('btn-clear-cache').addEventListener('click', async () => {
-    Object.keys(localStorage).forEach((k) => {
-      if (k === STORAGE_KEYS.INDEX || k.startsWith(STORAGE_KEYS.DAY_PREFIX)) {
-        localStorage.removeItem(k);
+  const clearCacheBtn = $('btn-clear-cache');
+  if (clearCacheBtn) {
+    let cacheArmTimer = null;
+    clearCacheBtn.addEventListener('click', async () => {
+      if (clearCacheBtn.dataset.armed !== '1') {
+        clearCacheBtn.dataset.armed = '1';
+        clearCacheBtn.textContent = '再点一次确认清除（保留补记与配置）';
+        clearTimeout(cacheArmTimer);
+        cacheArmTimer = setTimeout(() => {
+          clearCacheBtn.dataset.armed = '0';
+          clearCacheBtn.textContent = '清除本地缓存';
+        }, 3500);
+        return;
       }
+      clearTimeout(cacheArmTimer);
+      clearCacheBtn.dataset.armed = '0';
+      clearCacheBtn.textContent = '清除本地缓存';
+      Object.keys(localStorage).forEach((k) => {
+        if (k === STORAGE_KEYS.INDEX || k.startsWith(STORAGE_KEYS.DAY_PREFIX)) {
+          localStorage.removeItem(k);
+        }
+      });
+      state.dayCache.clear();
+      await diaryDb.clear();
+      showToast('已清除本地数据库缓存');
     });
-    state.dayCache.clear();
-    await diaryDb.clear();
-    showToast('已清除本地数据库缓存');
-  });
+  }
 
   // AI BYOK Settings
   const syncAiFormUI = (aiCfg) => {

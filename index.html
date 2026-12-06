@@ -3,8 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#FFFFFF" id="theme-color-meta" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" id="apple-status-bar-meta" />
   <meta name="mobile-web-app-capable" content="yes" />
   <title>手记 · My AI Diary</title>
   <link rel="manifest" href="./manifest.json" />
@@ -127,11 +129,11 @@
               <input type="text" id="input-branch" placeholder="main" value="main" />
             </label>
             <label class="input-row">
-              <span class="input-label">只读 Token</span>
+              <span class="input-label">Token</span>
               <input type="password" id="input-token" placeholder="github_pat_..." autocomplete="off" />
             </label>
           </div>
-          <p class="form-note">Token 仅保存在当前手机本地，直接从 GitHub 私有仓库拉取日记，不经过第三方服务器。</p>
+          <p class="form-note">Token 仅保存在当前手机本地，直接连接 GitHub 私有仓库。只读权限可看日记；开启 Contents 读写权限后，手写补记会自动同步写回私有库。</p>
 
           <div class="surface-card list-card" style="margin-top:12px">
             <button type="submit" class="action-row primary" id="btn-save-sync">保存并同步日记</button>
@@ -222,7 +224,9 @@
     </nav>
   </div>
 
-  <div id="toast" class="toast hidden"></div>
+  <dialog id="cat-drill-dialog" class="cat-modal" aria-labelledby="cat-modal-title"></dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <script type="module" src="./app.js"></script>
 </body>
