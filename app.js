@@ -38,12 +38,12 @@ const STORAGE_KEYS = {
 };
 
 const LIFE_MOODS = [
-  { emoji: '☀️', label: '开心' },
-  { emoji: '🫧', label: '松弛' },
-  { emoji: '🍜', label: '好吃' },
-  { emoji: '✨', label: '小确幸' },
-  { emoji: '🌙', label: '放空' },
-  { emoji: '🌧️', label: '累了' },
+  { label: '开心' },
+  { label: '松弛' },
+  { label: '好吃' },
+  { label: '小确幸' },
+  { label: '放空' },
+  { label: '累了' },
 ];
 
 const MONTH_META = {
@@ -77,6 +77,7 @@ const state = {
   aiAbort: null,
   aiKbSettled: false,
   statsTab: 'data',
+  statsThemeDirty: false,
   settingsOrigin: null,
   selectedDonutCat: null,
   swipeEnterDir: 0,
@@ -983,7 +984,9 @@ async function onIndexLoaded() {
 function renderUnconfigured() {
   $('today-canvas').innerHTML = `
     <div class="empty-card">
-      <div style="font-size:28px;margin-bottom:8px">🔒</div>
+      <div style="display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:14px;background:var(--accent-soft);color:var(--accent);margin-bottom:10px">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      </div>
       <div style="font-size:16px;font-weight:700;color:var(--ink);margin-bottom:6px">连接 GitHub 私有仓库</div>
       <p style="margin:0 0 16px;font-size:13.5px">点右上角「设置」填入 GitHub Token，即可同步你的每日手记。</p>
       <button class="pill-back-latest" id="goto-settings" style="padding:8px 18px;font-size:13.5px">前往设置</button>
@@ -1133,6 +1136,29 @@ function getThemeCharts() {
   };
 }
 
+function renderSkillIconSvg(nodeId, size = 19) {
+  const paths = {
+    env_cli: '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>',
+    mcp_proto: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+    skill_mem: '<path d="M12 2a7 7 0 0 0-7 7c0 2.6 1.5 4.8 3.6 6 .4.3.7.8.7 1.3V18h5.4v-1.7c0-.5.3-1 .7-1.3C17.5 13.8 19 11.6 19 9a7 7 0 0 0-7-7Z"/><line x1="9.5" y1="21" x2="14.5" y2="21"/>',
+    multi_agent: '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M10.7 7.2 6.3 15.8M13.3 7.2l4.4 8.6M7.5 18h9"/>',
+    asin_research: '<polygon points="6 3 18 3 22 9 12 21 2 9 6 3"/><line x1="2" y1="9" x2="22" y2="9"/>',
+    wipo_brand: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    tiktok_trend: '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
+    auto_radar: '<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4"/><path d="M7.8 16.2a6 6 0 0 1 0-8.4"/><path d="M19.1 4.9a10 10 0 0 1 0 14.2"/><path d="M4.9 19.1a10 10 0 0 1 0-14.2"/>',
+    excel_clean: '<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>',
+    bitable_sync: '<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/>',
+    bi_dashboard: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
+    stream_arch: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+    doc_visual: '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/>',
+    web_game: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+    pwa_ship: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><line x1="12" y1="18" x2="12.01" y2="18"/>',
+    ai_native: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/>',
+  };
+  const body = paths[nodeId] || '<circle cx="12" cy="12" r="5"/>';
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+}
+
 function haptic(ms = 8) {
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
@@ -1249,8 +1275,6 @@ function renderActivityCurveSvg(hourly = [], peakHour = null) {
   const areaD = `${d} L ${W} ${H} L 0 ${H} Z`;
   const peakPt = pts.reduce((best, p) => (p.v > best.v ? p : best), pts[0]);
   const gradId = `curveGrad_${Math.random().toString(36).slice(2, 7)}`;
-  const lineId = `curveLine_${Math.random().toString(36).slice(2, 7)}`;
-  const tc = getThemeCharts();
 
   return `
     <div class="curve-box" data-hourly="${escapeHtml(JSON.stringify(arr))}">
@@ -1262,24 +1286,20 @@ function renderActivityCurveSvg(hourly = [], peakHour = null) {
       <svg class="curve-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="${tc.waveFill}" stop-opacity="${tc.waveFillOpacity}"/>
-            <stop offset="100%" stop-color="${tc.waveFill}" stop-opacity="0.01"/>
-          </linearGradient>
-          <linearGradient id="${lineId}" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="${tc.waveStroke}"/>
-            <stop offset="100%" stop-color="${tc.waveStroke}"/>
+            <stop offset="0%" style="stop-color:var(--curve-fill);stop-opacity:var(--curve-fill-op)"/>
+            <stop offset="100%" style="stop-color:var(--curve-fill);stop-opacity:0.01"/>
           </linearGradient>
         </defs>
         <path d="${areaD}" fill="url(#${gradId})"/>
-        <path class="curve-stroke-path" pathLength="100" d="${d}" fill="none" stroke="url(#${lineId})" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path class="curve-stroke-path" pathLength="100" d="${d}" fill="none" style="stroke:var(--curve-stroke)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
         ${
           peakPt.v > 0
-            ? `<circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="6" fill="${tc.wavePeakFill}" opacity="0.45"/>
-               <circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="3.2" fill="${tc.wavePeakFill}" stroke="${tc.wavePeakStroke}" stroke-width="1.5"/>`
+            ? `<circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="6" style="fill:var(--curve-peak-fill)" opacity="0.45"/>
+               <circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="3.2" style="fill:var(--curve-peak-fill);stroke:var(--curve-peak-stroke)" stroke-width="1.5"/>`
             : ''
         }
-        <line class="curve-scrub-line" x1="0" y1="4" x2="0" y2="${H}" stroke="${tc.wavePeakFill}" stroke-width="1.2" stroke-dasharray="2.5 2.5"/>
-        <circle class="curve-scrub-dot" cx="0" cy="${H}" r="4" fill="${tc.wavePeakFill}" stroke="${tc.wavePeakStroke}" stroke-width="1.6"/>
+        <line class="curve-scrub-line" x1="0" y1="4" x2="0" y2="${H}" style="stroke:var(--curve-peak-fill)" stroke-width="1.2" stroke-dasharray="2.5 2.5"/>
+        <circle class="curve-scrub-dot" cx="0" cy="${H}" r="4" style="fill:var(--curve-peak-fill);stroke:var(--curve-peak-stroke)" stroke-width="1.6"/>
       </svg>
       <div class="curve-axis">
         <span>00:00</span>
@@ -1458,7 +1478,7 @@ function renderMyNoteBlock(dateStr, isEditing = false, replyStreamingText = null
             ${
               saved
                 ? `<button type="button" class="my-note-ai-btn" id="note-ai-reply-btn" ${replyStreamingText !== null ? 'disabled' : ''}>
-                    ${replyStreamingText !== null ? '正在回信…' : reply ? '✦ 换一句回信' : '✦ 让搭档回一句'}
+                    ${replyStreamingText !== null ? '正在回信…' : reply ? '换一句回信' : '让搭档回一句'}
                   </button>`
                 : ''
             }
@@ -1629,7 +1649,7 @@ function renderBlankLifeDayView(dateStr, { isEditing = null, replyStreamingText 
         ${
           saved
             ? `<button type="button" class="my-note-ai-btn" id="life-ai-reply-btn" ${replyStreamingText !== null ? 'disabled' : ''}>
-                ${replyStreamingText !== null ? '正在回信…' : reply ? '✦ 换一句回信' : '✦ 让搭档回一句'}
+                ${replyStreamingText !== null ? '正在回信…' : reply ? '换一句回信' : '让搭档回一句'}
               </button>`
             : '<span></span>'
         }
@@ -2192,8 +2212,7 @@ function getMonthBooks() {
       const meta = MONTH_META[month] || MONTH_META['12'];
       const totalEvents = list.reduce((acc, d) => acc + (d.eventCount || 0), 0);
       const totalTokens = list.reduce((acc, d) => acc + (d.stats?.totalTokens || 0), 0);
-      const moods = list.map((d) => d.mood?.emoji).filter(Boolean).slice(0, 6);
-      return { ym, year, month, meta, days: list, totalEvents, totalTokens, moods };
+      return { ym, year, month, meta, days: list, totalEvents, totalTokens };
     });
 }
 
@@ -2244,7 +2263,11 @@ function renderTopCalendar() {
       .filter(Boolean)
       .join(' ');
     cells.push(
-      `<button type="button" class="${cls}" data-date="${dateStr}">${day}${isStarred ? '<span class="cal-star-mark" aria-hidden="true">★</span>' : ''}</button>`
+      `<button type="button" class="${cls}" data-date="${dateStr}">${day}${
+        isStarred
+          ? '<span class="cal-star-mark" aria-hidden="true"><svg width="8" height="8" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>'
+          : ''
+      }</button>`
     );
   }
 
@@ -2298,7 +2321,6 @@ function openArchiveModal(initialFilter = 'all') {
             const photosCount = getDayPhotos(dt).length;
             const reply = getNoteReply(dt);
             const star = starredSet.has(dt);
-            const mood = entry?.mood || getNoteMood(dt);
             const weekday = entry?.weekday || getWeekdayLabel(dt);
             const titleText = note ? note : photosCount ? `上传了 ${photosCount} 张生活照` : entry?.title || '星标手记';
             const subPrefix = entry ? `${formatShortDate(dt)} ${weekday} · ${entry.title}` : `${formatShortDate(dt)} ${weekday} · 生活随笔`;
@@ -2313,7 +2335,7 @@ function openArchiveModal(initialFilter = 'all') {
             return `
               <button type="button" class="cat-drill-item" data-archive-date="${escapeHtml(dt)}">
                 <div class="cat-drill-main">
-                  <div class="cat-drill-title">${mood?.emoji ? `${escapeHtml(mood.emoji)} ` : ''}${escapeHtml(titleText)}</div>
+                  <div class="cat-drill-title">${escapeHtml(titleText)}</div>
                   <div class="cat-drill-sub">${escapeHtml(subPrefix)}${badges ? `<span class="archive-item-badges">${badges}</span>` : ''}</div>
                 </div>
                 <svg class="cat-drill-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
@@ -2323,10 +2345,10 @@ function openArchiveModal(initialFilter = 'all') {
           .join('')
       : `<div class="cat-drill-empty">${
           activeFilter === 'star'
-            ? '还没有星标任何一天，点手记右上角 ☆ 就能收藏高光日'
+            ? '还没有星标任何一天，点手记右上角星标就能收藏高光日'
             : activeFilter === 'note'
               ? '还没有写过补记或生活随笔，点日历任意一天就能写一笔'
-              : '还没有收藏或手写补记，去点亮一颗 ☆ 或写句随笔吧'
+              : '还没有收藏或手写补记，去点亮一颗星标或写句随笔吧'
         }</div>`;
   };
 
@@ -2494,7 +2516,6 @@ function renderOpenedMonthBook(ym) {
               <div class="bdc-body">
                 <div class="bdc-top">
                   <h3 class="bdc-title">${escapeHtml(d.title)}</h3>
-                  <span class="bdc-mood">${escapeHtml(d.mood?.emoji || '')}</span>
                 </div>
                 <div class="bdc-events">${evLines}</div>
               </div>
@@ -2604,9 +2625,9 @@ function renderAiHub() {
 
   const quickChipsHtml = `
     <div class="imsg-quick-row">
-      <button type="button" class="imsg-quick-pill featured" data-report-mode="letter" ${state.aiBusy ? 'disabled' : ''}>💌 月度来信</button>
-      <button type="button" class="imsg-quick-pill featured" data-report-mode="work" ${state.aiBusy ? 'disabled' : ''}>📋 职场复盘</button>
-      <button type="button" class="imsg-quick-pill featured" data-report-mode="insight" ${state.aiBusy ? 'disabled' : ''}>🔭 成长洞察</button>
+      <button type="button" class="imsg-quick-pill featured" data-report-mode="letter" ${state.aiBusy ? 'disabled' : ''}>月度来信</button>
+      <button type="button" class="imsg-quick-pill featured" data-report-mode="work" ${state.aiBusy ? 'disabled' : ''}>职场复盘</button>
+      <button type="button" class="imsg-quick-pill featured" data-report-mode="insight" ${state.aiBusy ? 'disabled' : ''}>成长洞察</button>
     </div>
   `;
 
@@ -2828,7 +2849,7 @@ async function sendAiChatMessage(rawText) {
         '\n\n*（已停止生成）*';
       saveChat(state.aiChat);
     } else {
-      state.aiChat[assistantIdx].content = `⚠️ 调用失败：${err.message}`;
+      state.aiChat[assistantIdx].content = `调用失败：${err.message}`;
     }
   } finally {
     state.aiBusy = false;
@@ -2956,10 +2977,10 @@ async function triggerQuickReport(mode, customScope = null) {
   const label = customScope?.label || fallbackScope.label;
   const userLabel =
     mode === 'letter'
-      ? `💌 给我写一封 ${label} 手记来信`
+      ? `给我写一封 ${label} 手记来信`
       : mode === 'work'
-        ? `📋 帮我生成一份 ${label} 职场复盘`
-        : '🔭 帮我做一份全量成长洞察分析';
+        ? `帮我生成一份 ${label} 职场复盘`
+        : '帮我做一份全量成长洞察分析';
   const loadingPlaceholder =
     mode === 'letter'
       ? `正在翻阅你 ${label} 的手记，准备写信…`
@@ -3011,7 +3032,7 @@ async function triggerQuickReport(mode, customScope = null) {
         '\n\n*（已停止生成）*';
       saveChat(state.aiChat);
     } else {
-      state.aiChat[assistantIdx].content = `⚠️ 生成失败：${err.message}`;
+      state.aiChat[assistantIdx].content = `生成失败：${err.message}`;
     }
   } finally {
     state.aiBusy = false;
@@ -3367,7 +3388,7 @@ function renderStats() {
       <div class="sk-inspector" style="${branchStyleOf(n.branchSpec)}">
         <div class="sk-ins-top">
           <div class="sk-ins-title-wrap">
-            <span class="sk-ins-icon">${escapeHtml(n.icon || '✦')}</span>
+            <span class="sk-ins-icon">${renderSkillIconSvg(n.id, 18)}</span>
             <div>
               <div class="sk-ins-name">${escapeHtml(n.name)} <span class="sk-ins-branch">${escapeHtml(n.branchName)}</span></div>
               <div class="sk-ins-sub">${
@@ -3411,7 +3432,7 @@ function renderStats() {
           .map((n, idx) => {
             const isSel = n.id === activeId;
             const isMax = n.level >= 5;
-            const badgeText = !n.unlocked ? '🔒' : isMax ? 'MAX' : `Lv.${n.level}`;
+            const badgeText = !n.unlocked ? '待点亮' : isMax ? 'MAX' : `Lv.${n.level}`;
             const stemHtml =
               idx > 0
                 ? `<div class="sk-stem ${n.unlocked ? 'lit' : 'dim'}" style="${stStyle}"></div>`
@@ -3420,7 +3441,7 @@ function renderStats() {
               ${stemHtml}
               <button type="button" class="sk-node ${n.unlocked ? 'unlocked' : 'locked'} ${isMax ? 'max' : ''} ${isSel ? 'selected' : ''}" data-sk-id="${escapeHtml(n.id)}" style="${stStyle}">
                 <span class="sk-orb">
-                  <span class="sk-orb-emoji">${escapeHtml(n.icon || '✦')}</span>
+                  <span class="sk-orb-emoji">${renderSkillIconSvg(n.id, 20)}</span>
                   <span class="sk-lv-tag ${isMax ? 'max' : ''}">${badgeText}</span>
                 </span>
                 <span class="sk-node-lbl">${escapeHtml(n.name)}</span>
@@ -3439,7 +3460,7 @@ function renderStats() {
 
     return `
       <div class="sk-root-wrap">
-        <span class="sk-root-pill">🌱 ${s.firstDate ? escapeHtml(s.firstDate.replace(/-/g, '.')) : '起点'} · 成长起点</span>
+        <span class="sk-root-pill">${s.firstDate ? escapeHtml(s.firstDate.replace(/-/g, '.')) : '起点'} · 成长起点</span>
       </div>
       ${svgCanopy}
       <div class="sk-grid">${colsHtml}</div>
@@ -4019,6 +4040,12 @@ function switchView(
   } else if (viewName === 'ai') {
     updateTopbar();
     renderAiHub();
+  } else if (viewName === 'stats') {
+    if (state.statsThemeDirty && state.index) {
+      state.statsThemeDirty = false;
+      renderStats();
+    }
+    updateTopbar();
   } else {
     updateTopbar();
   }
@@ -4032,6 +4059,8 @@ function switchView(
   }
 }
 
+let activeThemeTransition = null;
+
 function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   localStorage.setItem(STORAGE_KEYS.THEME, theme);
@@ -4042,8 +4071,12 @@ function applyTheme(theme) {
   $('theme-color-meta').setAttribute('content', isDark ? '#0A0C0F' : '#FFFFFF');
   $('apple-status-bar-meta')?.setAttribute('content', isDark ? 'black-translucent' : 'default');
   if (state.index) {
-    renderTodayView();
-    renderStats();
+    if (state.activeView === 'stats') {
+      state.statsThemeDirty = false;
+      renderStats();
+    } else {
+      state.statsThemeDirty = true;
+    }
   }
 }
 
@@ -4054,16 +4087,27 @@ function toggleThemeWithRipple(nextTheme, triggerEl) {
     applyTheme(nextTheme);
     return;
   }
+  if (activeThemeTransition) {
+    try {
+      activeThemeTransition.skipTransition();
+    } catch {
+      // ignore
+    }
+    activeThemeTransition = null;
+  }
   const rect = triggerEl?.getBoundingClientRect?.();
   const x = rect && rect.width ? rect.left + rect.width / 2 : window.innerWidth - 60;
   const y = rect && rect.height ? rect.top + rect.height / 2 : 28;
   const maxR = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
 
+  const root = document.documentElement;
+  root.classList.add('theme-transitioning');
   try {
     const vt = document.startViewTransition(() => applyTheme(nextTheme));
+    activeThemeTransition = vt;
     vt.ready
       .then(() => {
-        document.documentElement.animate(
+        root.animate(
           {
             clipPath: [
               `circle(0px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`,
@@ -4071,14 +4115,21 @@ function toggleThemeWithRipple(nextTheme, triggerEl) {
             ],
           },
           {
-            duration: 400,
-            easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
+            duration: 320,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
             pseudoElement: '::view-transition-new(root)',
           }
         );
       })
       .catch(() => {});
+    vt.finished
+      .catch(() => {})
+      .finally(() => {
+        if (activeThemeTransition === vt) activeThemeTransition = null;
+        root.classList.remove('theme-transitioning');
+      });
   } catch {
+    root.classList.remove('theme-transitioning');
     applyTheme(nextTheme);
   }
 }
@@ -4277,12 +4328,12 @@ function initEvents() {
     $('ai-form-feedback').textContent = '正在测试连接…';
     try {
       const reply = await testAiConnection(next);
-      $('ai-form-feedback').textContent = `✅ 连接成功！模型回复：「${reply}」`;
+      $('ai-form-feedback').textContent = `连接成功 · 模型回复：「${reply}」`;
       updateTopbar();
       renderAiHub();
       showToast('AI 接口连接成功');
     } catch (err) {
-      $('ai-form-feedback').textContent = `❌ ${err.message}`;
+      $('ai-form-feedback').textContent = `连接失败：${err.message}`;
     }
   });
 
@@ -4304,7 +4355,7 @@ function initEvents() {
     savePhotoRepoConfig(next);
     const fbTok = getGithubConfig().token || '';
     $('photo-repo-feedback').textContent = isPhotoRepoConfigured(next, fbTok)
-      ? `已保存（${next.repo}），现在可以在任意手记或生活随笔里直接 📷 配图啦！`
+      ? `已保存（${next.repo}），现在可以在任意手记或生活随笔里直接配图啦。`
       : '已保存，但请补全照片仓库名（如 yexiuy/my-ai-photos）及 Token。';
     showToast('照片库配置已保存');
   });
@@ -4315,10 +4366,10 @@ function initEvents() {
     $('photo-repo-feedback').textContent = '正在测试照片库上传权限…';
     try {
       const repoName = await testPhotoRepoConnection(next, getGithubConfig().token || '');
-      $('photo-repo-feedback').textContent = `✅ 连接成功！${repoName} 可正常读写照片。`;
+      $('photo-repo-feedback').textContent = `连接成功 · ${repoName} 可正常读写照片。`;
       showToast('照片库连接成功');
     } catch (err) {
-      $('photo-repo-feedback').textContent = `❌ ${err.message}`;
+      $('photo-repo-feedback').textContent = `连接失败：${err.message}`;
     }
   });
 
