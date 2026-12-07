@@ -4172,15 +4172,6 @@ function initEvents() {
     toggleThemeSmooth(e.target.checked ? 'dark' : 'light');
   });
 
-  const topbarEl = document.querySelector('.topbar');
-  if (topbarEl) {
-    const syncTopbarScroll = () => {
-      topbarEl.classList.toggle('scrolled', (window.scrollY || 0) > 4);
-    };
-    window.addEventListener('scroll', syncTopbarScroll, { passive: true });
-    syncTopbarScroll();
-  }
-
   $('btn-refresh').addEventListener('click', async () => {
     if (state.currentDate) state.dayCache.delete(state.currentDate);
     await loadIndex({ forceRemote: true });

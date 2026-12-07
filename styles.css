@@ -276,7 +276,7 @@ body.note-editing .main-content {
   padding-bottom: calc(68px + var(--safe-bottom));
 }
 
-/* Minimal Top Bar (Seamless solid canvas at scroll top; frosted glass once scrolled) */
+/* Minimal Top Bar (Always 100% solid canvas color — never tinted by scrolling cards) */
 .topbar {
   position: sticky;
   top: 0;
@@ -286,12 +286,6 @@ body.note-editing .main-content {
   justify-content: space-between;
   padding: calc(10px + var(--safe-top)) 18px 8px;
   background: var(--bg);
-}
-
-.topbar.scrolled {
-  background: var(--bar-bg);
-  backdrop-filter: saturate(180%) blur(18px);
-  -webkit-backdrop-filter: saturate(180%) blur(18px);
 }
 
 .topbar-left {
