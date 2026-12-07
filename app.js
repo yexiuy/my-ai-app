@@ -1106,7 +1106,7 @@ function getThemeCharts() {
     };
   }
   // Light Mode: Pure White Canvas + Klein Blue #002CB0 x Tiffany Blue #66D4C8 x Aura Yingbai #E3F9FD
-  // Skill Tree Light Mode: P1 Cyber Violet/Periwinkle/Aqua/Cyan (#4925F5 / #7589D6 / #1AFAE5 / #3FCFFA)
+  // Skill Tree Light Mode: Scheme 1A Klein x Tiffany Luminous Quartet
   return {
     waveStroke: '#66D4C8',
     waveFill: '#66D4C8',
@@ -1125,10 +1125,10 @@ function getThemeCharts() {
     dotActHalo: '#E3F9FD',
     donut: ['#002CB0', '#66D4C8', '#3B82C4', '#0B3289', '#9BE5DC', '#1E3A8A'],
     skillBranches: {
-      agent: { color: '#4925F5', text: '#4925F5', onSolid: '#FFFFFF' },
-      commerce: { color: '#7589D6', text: '#556AC0', onSolid: '#FFFFFF' },
-      data: { color: '#1AFAE5', text: '#059B8C', onSolid: '#05293A' },
-      builder: { color: '#3FCFFA', text: '#0B8DC2', onSolid: '#05293A' },
+      agent: { color: '#002CB0', text: '#002CB0', onSolid: '#FFFFFF' },
+      commerce: { color: '#1D6BFF', text: '#1256DB', onSolid: '#FFFFFF' },
+      data: { color: '#49CFC2', text: '#077A70', onSolid: '#00248F' },
+      builder: { color: '#36B5F5', text: '#0A6EB0', onSolid: '#062952' },
     },
   };
 }
@@ -3184,10 +3184,10 @@ function renderStats() {
           .map((b, i) => {
             const tx = 40 + i * 80;
             const spec = branchSpecOf(b);
-            return `<path d="M 160 2 C 160 18, ${tx} 14, ${tx} 34" fill="none" stroke="${spec.color}" stroke-width="2.2" stroke-opacity="0.72" stroke-linecap="round"/>`;
+            return `<path d="M 160 2 C 160 18, ${tx} 14, ${tx} 34" fill="none" stroke="${spec.color}" stroke-width="2.3" stroke-opacity="0.82" stroke-linecap="round"/>`;
           })
           .join('')}
-        <circle cx="160" cy="3" r="3.2" fill="${isDarkTheme() ? '#02FFFE' : '#4925F5'}"/>
+        <circle cx="160" cy="3" r="3.2" fill="${isDarkTheme() ? '#02FFFE' : '#002CB0'}"/>
       </svg>
     `;
 

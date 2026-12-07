@@ -3970,33 +3970,46 @@ body.view-ai-active {
   transform: scale(0.95);
 }
 
-/* Dedicated Cyber Skill Tree Themes: P1 (Light) & P2 (#00081E Dark) */
+/* Dedicated Skill Tree Themes: Scheme 1A Klein-Tiffany Luminous (Light) & P2 (#00081E Dark) */
 .skill-tree-card {
-  background: linear-gradient(155deg, #F6F7FF 0%, #F4FAFF 55%, #EFFEFB 100%);
-  border: 1px solid rgba(73, 37, 245, 0.14);
+  background: linear-gradient(160deg, #F4FCFE 0%, #F7FAFF 52%, #FFFFFF 100%);
+  border: 1px solid rgba(0, 44, 176, 0.13);
 }
 
 .skill-tree-card .chart-hint-pill {
-  color: #4925F5;
+  color: #002CB0;
+}
+
+.skill-tree-card .sk-root-pill {
+  background: #E3F9FD;
+  border-color: rgba(0, 44, 176, 0.14);
+  color: #002CB0;
 }
 
 .skill-tree-card .sk-col-head {
-  background: color-mix(in srgb, var(--sk-color) 16%, transparent);
-  color: var(--sk-text, var(--sk-color));
+  background: var(--sk-color);
+  color: var(--sk-on-solid, #FFFFFF);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--sk-color) 28%, transparent);
 }
 
 .skill-tree-card .sk-stem.lit {
-  background: color-mix(in srgb, var(--sk-color) 62%, transparent);
+  background: color-mix(in srgb, var(--sk-color) 65%, transparent);
 }
 
 .skill-tree-card .sk-orb {
   background: color-mix(in srgb, var(--sk-color) 14%, #FFFFFF);
-  border-color: color-mix(in srgb, var(--sk-color) 65%, transparent);
+  border-color: color-mix(in srgb, var(--sk-color) 72%, transparent);
 }
 
 .skill-tree-card .sk-inspector {
-  background: color-mix(in srgb, var(--sk-color) 8%, #FFFFFF);
+  background: color-mix(in srgb, var(--sk-color) 9%, #FFFFFF);
   border: 1px solid color-mix(in srgb, var(--sk-color) 28%, transparent);
+}
+
+[data-theme="dark"] .skill-tree-card .sk-col-head {
+  background: color-mix(in srgb, var(--sk-color) 16%, transparent);
+  color: var(--sk-text, var(--sk-color));
+  box-shadow: none;
 }
 
 [data-theme="dark"] .skill-tree-card {
