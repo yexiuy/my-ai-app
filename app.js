@@ -1133,6 +1133,95 @@ function getThemeCharts() {
   };
 }
 
+function haptic(ms = 8) {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(ms);
+    }
+  } catch {
+    // ignore unsupported browsers
+  }
+}
+
+function bindSheetDragDismiss(dialog, closeFn) {
+  const sheet = dialog?.querySelector('.cat-modal-sheet');
+  if (!sheet || sheet.dataset.dragBound === '1') return;
+  sheet.dataset.dragBound = '1';
+  const body = sheet.querySelector('.cat-modal-body');
+
+  let dragging = false;
+  let startY = 0;
+  let startTime = 0;
+  let lastDy = 0;
+
+  sheet.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches.length !== 1) return;
+      const inHead = Boolean(e.target.closest('.cat-modal-head'));
+      if (!inHead && body && body.scrollTop > 2) return;
+      dragging = true;
+      startY = e.touches[0].clientY;
+      startTime = Date.now();
+      lastDy = 0;
+      sheet.style.transition = 'none';
+    },
+    { passive: true }
+  );
+
+  sheet.addEventListener(
+    'touchmove',
+    (e) => {
+      if (!dragging || e.touches.length !== 1) return;
+      const dy = e.touches[0].clientY - startY;
+      if (dy < 0) {
+        if (!e.target.closest('.cat-modal-head')) {
+          dragging = false;
+          sheet.style.transition = '';
+          sheet.style.transform = '';
+          return;
+        }
+        // Subtle rubber-band resistance upward when pulling header
+        const resist = Math.max(-24, dy * 0.16);
+        sheet.style.transform = `translate3d(0, ${resist.toFixed(1)}px, 0)`;
+        lastDy = 0;
+        return;
+      }
+      lastDy = dy;
+      sheet.style.transform = `translate3d(0, ${dy.toFixed(1)}px, 0)`;
+    },
+    { passive: true }
+  );
+
+  const finish = () => {
+    if (!dragging) return;
+    dragging = false;
+    const elapsed = Math.max(1, Date.now() - startTime);
+    const velocity = lastDy / elapsed;
+    const shouldClose = lastDy > 96 || (lastDy > 42 && velocity > 0.45);
+    if (shouldClose) {
+      haptic(6);
+      sheet.style.transition = 'transform 200ms cubic-bezier(0.32, 0.72, 0, 1)';
+      sheet.style.transform = 'translate3d(0, 100%, 0)';
+      setTimeout(() => {
+        closeFn(true);
+        sheet.style.transition = '';
+        sheet.style.transform = '';
+      }, 190);
+    } else {
+      sheet.style.transition = 'transform 300ms cubic-bezier(0.32, 0.72, 0, 1)';
+      sheet.style.transform = 'translate3d(0, 0, 0)';
+      setTimeout(() => {
+        sheet.style.transition = '';
+        sheet.style.transform = '';
+      }, 310);
+    }
+  };
+
+  sheet.addEventListener('touchend', finish, { passive: true });
+  sheet.addEventListener('touchcancel', finish, { passive: true });
+}
+
 function renderActivityCurveSvg(hourly = [], peakHour = null) {
   const arr = Array.isArray(hourly) && hourly.length === 24 ? hourly : new Array(24).fill(0);
   const maxVal = Math.max(1, ...arr);
@@ -1164,11 +1253,12 @@ function renderActivityCurveSvg(hourly = [], peakHour = null) {
   const tc = getThemeCharts();
 
   return `
-    <div class="curve-box">
+    <div class="curve-box" data-hourly="${escapeHtml(JSON.stringify(arr))}">
       <div class="curve-head">
         <span>活跃曲线</span>
         <span class="curve-peak">${peakHour ? `高峰 ${escapeHtml(peakHour)}` : '平静的一天'}</span>
       </div>
+      <div class="curve-scrub-tip" aria-hidden="true"></div>
       <svg class="curve-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
@@ -1181,13 +1271,15 @@ function renderActivityCurveSvg(hourly = [], peakHour = null) {
           </linearGradient>
         </defs>
         <path d="${areaD}" fill="url(#${gradId})"/>
-        <path d="${d}" fill="none" stroke="url(#${lineId})" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path class="curve-stroke-path" pathLength="100" d="${d}" fill="none" stroke="url(#${lineId})" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
         ${
           peakPt.v > 0
             ? `<circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="6" fill="${tc.wavePeakFill}" opacity="0.45"/>
                <circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="3.2" fill="${tc.wavePeakFill}" stroke="${tc.wavePeakStroke}" stroke-width="1.5"/>`
             : ''
         }
+        <line class="curve-scrub-line" x1="0" y1="4" x2="0" y2="${H}" stroke="${tc.wavePeakFill}" stroke-width="1.2" stroke-dasharray="2.5 2.5"/>
+        <circle class="curve-scrub-dot" cx="0" cy="${H}" r="4" fill="${tc.wavePeakFill}" stroke="${tc.wavePeakStroke}" stroke-width="1.6"/>
       </svg>
       <div class="curve-axis">
         <span>00:00</span>
@@ -1197,6 +1289,78 @@ function renderActivityCurveSvg(hourly = [], peakHour = null) {
       </div>
     </div>
   `;
+}
+
+function bindActivityCurveScrub(container) {
+  const box = container?.querySelector('.curve-box');
+  if (!box) return;
+  let arr;
+  try {
+    arr = JSON.parse(box.dataset.hourly || '[]');
+  } catch {
+    return;
+  }
+  if (!Array.isArray(arr) || arr.length !== 24) return;
+  const maxVal = Math.max(1, ...arr);
+  const svg = box.querySelector('.curve-svg');
+  const tip = box.querySelector('.curve-scrub-tip');
+  const line = box.querySelector('.curve-scrub-line');
+  const dot = box.querySelector('.curve-scrub-dot');
+  if (!svg || !tip || !line || !dot) return;
+
+  const W = 320;
+  const H = 50;
+  const padTop = 7;
+  const padBottom = 4;
+  const usableH = H - padTop - padBottom;
+  let active = false;
+  let lastHour = -1;
+
+  const updateAt = (clientX) => {
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width) return;
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const hr = Math.round(ratio * 23);
+    const val = arr[hr] || 0;
+    const x = (hr / 23) * W;
+    const norm = val > 0 ? Math.pow(val / maxVal, 0.72) : 0;
+    const y = H - padBottom - norm * usableH;
+
+    line.setAttribute('x1', x.toFixed(1));
+    line.setAttribute('x2', x.toFixed(1));
+    dot.setAttribute('cx', x.toFixed(1));
+    dot.setAttribute('cy', y.toFixed(1));
+
+    const pctX = Math.max(16, Math.min(84, (hr / 23) * 100));
+    tip.style.left = `${pctX.toFixed(1)}%`;
+    const hh = String(hr).padStart(2, '0');
+    tip.textContent = val > 0 ? `${hh}:00 · ${val} 次协作` : `${hh}:00 · 安静时段`;
+
+    if (hr !== lastHour) {
+      lastHour = hr;
+      if (val > 0) haptic(5);
+    }
+  };
+
+  box.addEventListener('pointerdown', (e) => {
+    active = true;
+    lastHour = -1;
+    box.classList.add('scrubbing');
+    try { box.setPointerCapture(e.pointerId); } catch {}
+    updateAt(e.clientX);
+  });
+  box.addEventListener('pointermove', (e) => {
+    if (!active) return;
+    updateAt(e.clientX);
+  });
+  const endScrub = () => {
+    if (!active) return;
+    active = false;
+    box.classList.remove('scrubbing');
+  };
+  box.addEventListener('pointerup', endScrub);
+  box.addEventListener('pointercancel', endScrub);
+  box.addEventListener('pointerleave', endScrub);
 }
 
 function getDateStripInfo() {
@@ -1650,6 +1814,14 @@ function bindDayStarButton(dateStr) {
     btn.setAttribute('aria-pressed', String(next));
     btn.setAttribute('aria-label', next ? '取消星标' : '星标这一天');
     btn.innerHTML = renderStarSvg(next);
+    if (next) {
+      haptic(12);
+      btn.classList.remove('star-pop');
+      void btn.offsetWidth;
+      btn.classList.add('star-pop');
+    } else {
+      haptic(6);
+    }
     updateArchiveBadge();
     showToast(next ? '已星标这一天' : '已取消星标');
     const res = await pushNoteToGithub(dateStr, { silent: true });
@@ -1818,6 +1990,7 @@ async function renderTodayView({ forceRemote = false } = {}) {
 
     bindDateStripEvents();
     bindDayStarButton(entry.date);
+    bindActivityCurveScrub(canvas);
     bindMyNoteEvents(entry.date);
 
     // Subtle directional entrance after horizontal swipe day switch
@@ -1924,7 +2097,7 @@ function initTodaySwipeGesture() {
       if (e.touches.length !== 1) return;
       const activeEl = document.activeElement;
       if (activeEl && activeEl.matches('textarea, input') && e.target.closest('textarea, input')) return;
-      if (e.target.closest('label, button.my-note-edit-btn, .life-mood-row')) return;
+      if (e.target.closest('label, button.my-note-edit-btn, .life-mood-row, .curve-box')) return;
       const t = e.touches[0];
       // Leave 28px safe margin on both edges so system swipe-back never conflicts
       if (t.clientX < 28 || t.clientX > window.innerWidth - 28) return;
@@ -2090,29 +2263,34 @@ function openArchiveModal(initialFilter = 'all') {
   if (!dialog) return;
 
   let activeFilter = initialFilter;
+  const filterIdxMap = { all: 0, star: 1, note: 2 };
   const dayMap = new Map((state.index?.days || []).map((d) => [d.date, d]));
 
-  const closeModal = () => {
+  const closeModal = (immediate = false) => {
     if (dialog.open) {
       dialog.classList.remove('open');
-      setTimeout(() => {
-        if (dialog.open) dialog.close();
-      }, 170);
+      if (immediate) {
+        dialog.close();
+      } else {
+        setTimeout(() => {
+          if (dialog.open) dialog.close();
+        }, 220);
+      }
     }
   };
 
-  const renderInner = () => {
-    const starredSet = getStarredDatesSet();
-    const notedSet = getNotedDatesSet();
-    const allDates = Array.from(new Set([...starredSet, ...notedSet])).sort((a, b) => b.localeCompare(a));
+  const starredSet = getStarredDatesSet();
+  const notedSet = getNotedDatesSet();
+  const allDates = Array.from(new Set([...starredSet, ...notedSet])).sort((a, b) => b.localeCompare(a));
 
+  const buildRowsHtml = () => {
     const filtered = allDates.filter((dt) => {
       if (activeFilter === 'star') return starredSet.has(dt);
       if (activeFilter === 'note') return notedSet.has(dt);
       return true;
     });
 
-    const rowsHtml = filtered.length
+    return filtered.length
       ? filtered
           .map((dt) => {
             const entry = dayMap.get(dt);
@@ -2150,39 +2328,9 @@ function openArchiveModal(initialFilter = 'all') {
               ? '还没有写过补记或生活随笔，点日历任意一天就能写一笔'
               : '还没有收藏或手写补记，去点亮一颗 ☆ 或写句随笔吧'
         }</div>`;
+  };
 
-    dialog.innerHTML = `
-      <div class="cat-modal-sheet">
-        <div class="cat-modal-head">
-          <div class="cat-modal-title-group">
-            <span class="cat-modal-dot" style="background:#FFCC43"></span>
-            <div>
-              <h3 class="cat-modal-title" id="archive-modal-title">收藏与补记</h3>
-              <div class="cat-modal-sub">${starredSet.size} 天星标 · ${notedSet.size} 条手写记录</div>
-            </div>
-          </div>
-          <button type="button" class="cat-modal-close" id="archive-modal-close" aria-label="关闭弹窗">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-          </button>
-        </div>
-        <div class="cat-modal-body">
-          <div class="archive-seg" role="tablist">
-            <button type="button" class="archive-seg-btn ${activeFilter === 'all' ? 'active' : ''}" data-af="all">全部 (${allDates.length})</button>
-            <button type="button" class="archive-seg-btn ${activeFilter === 'star' ? 'active' : ''}" data-af="star">${renderUiIcon('star', 11)}星标 (${starredSet.size})</button>
-            <button type="button" class="archive-seg-btn ${activeFilter === 'note' ? 'active' : ''}" data-af="note">${renderUiIcon('pen', 11)}补记 (${notedSet.size})</button>
-          </div>
-          <div class="cat-drill-list">${rowsHtml}</div>
-        </div>
-      </div>
-    `;
-
-    dialog.querySelector('#archive-modal-close')?.addEventListener('click', closeModal);
-    dialog.querySelectorAll('.archive-seg-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        activeFilter = btn.dataset.af || 'all';
-        renderInner();
-      });
-    });
+  const bindListItems = () => {
     dialog.querySelectorAll('[data-archive-date]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const dt = btn.dataset.archiveDate;
@@ -2193,13 +2341,60 @@ function openArchiveModal(initialFilter = 'all') {
     });
   };
 
-  renderInner();
+  const initIdx = filterIdxMap[activeFilter] ?? 0;
+  dialog.innerHTML = `
+    <div class="cat-modal-sheet">
+      <div class="cat-modal-head">
+        <div class="cat-modal-title-group">
+          <span class="cat-modal-dot" style="background:#FFCC43"></span>
+          <div>
+            <h3 class="cat-modal-title" id="archive-modal-title">收藏与补记</h3>
+            <div class="cat-modal-sub">${starredSet.size} 天星标 · ${notedSet.size} 条手写记录</div>
+          </div>
+        </div>
+        <button type="button" class="cat-modal-close" id="archive-modal-close" aria-label="关闭弹窗">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="cat-modal-body">
+        <div class="archive-seg" style="--seg-idx:${initIdx}" role="tablist">
+          <span class="seg-thumb" aria-hidden="true"></span>
+          <button type="button" class="archive-seg-btn ${activeFilter === 'all' ? 'active' : ''}" data-af="all">全部 (${allDates.length})</button>
+          <button type="button" class="archive-seg-btn ${activeFilter === 'star' ? 'active' : ''}" data-af="star">${renderUiIcon('star', 11)}星标 (${starredSet.size})</button>
+          <button type="button" class="archive-seg-btn ${activeFilter === 'note' ? 'active' : ''}" data-af="note">${renderUiIcon('pen', 11)}补记 (${notedSet.size})</button>
+        </div>
+        <div class="cat-drill-list" id="archive-drill-list">${buildRowsHtml()}</div>
+      </div>
+    </div>
+  `;
+
+  dialog.querySelector('#archive-modal-close')?.addEventListener('click', () => closeModal(false));
+  const archiveSeg = dialog.querySelector('.archive-seg');
+  dialog.querySelectorAll('.archive-seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.af || 'all';
+      if (next === activeFilter) return;
+      activeFilter = next;
+      haptic(6);
+      archiveSeg?.style.setProperty('--seg-idx', String(filterIdxMap[next] ?? 0));
+      dialog.querySelectorAll('.archive-seg-btn').forEach((b) => {
+        b.classList.toggle('active', (b.dataset.af || 'all') === next);
+      });
+      const listEl = dialog.querySelector('#archive-drill-list');
+      if (listEl) {
+        listEl.innerHTML = buildRowsHtml();
+        bindListItems();
+      }
+    });
+  });
+  bindListItems();
+  bindSheetDragDismiss(dialog, closeModal);
   dialog.onclick = (e) => {
-    if (e.target === dialog) closeModal();
+    if (e.target === dialog) closeModal(false);
   };
   dialog.oncancel = (e) => {
     e.preventDefault();
-    closeModal();
+    closeModal(false);
   };
   if (!dialog.open) dialog.showModal();
   requestAnimationFrame(() => dialog.classList.add('open'));
@@ -2471,7 +2666,14 @@ function renderAiHub() {
       if (!txt) return;
       try {
         await navigator.clipboard.writeText(txt);
-        showToast('已复制到剪贴板');
+        haptic(8);
+        btn.textContent = '✓ 已复制';
+        btn.classList.add('copied');
+        clearTimeout(btn._copyTimer);
+        btn._copyTimer = setTimeout(() => {
+          btn.textContent = '复制';
+          btn.classList.remove('copied');
+        }, 1600);
       } catch {
         showToast('请长按气泡手动复制');
       }
@@ -2660,12 +2862,16 @@ function openReportPickerModal(mode) {
   const subText = isLetter ? '挑选某个月份，让搭档为你写一封温暖手记来信' : '挑选某个月份，生成可直接用于月报/述职的成果复盘';
   const dotColor = isLetter ? '#FFCC43' : '#19CF9D';
 
-  const closeModal = () => {
+  const closeModal = (immediate = false) => {
     if (dialog.open) {
       dialog.classList.remove('open');
-      setTimeout(() => {
-        if (dialog.open) dialog.close();
-      }, 170);
+      if (immediate) {
+        dialog.close();
+      } else {
+        setTimeout(() => {
+          if (dialog.open) dialog.close();
+        }, 220);
+      }
     }
   };
 
@@ -2711,7 +2917,8 @@ function openReportPickerModal(mode) {
     </div>
   `;
 
-  dialog.querySelector('#picker-modal-close')?.addEventListener('click', closeModal);
+  dialog.querySelector('#picker-modal-close')?.addEventListener('click', () => closeModal(false));
+  bindSheetDragDismiss(dialog, closeModal);
   dialog.querySelectorAll('[data-pick-ym]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const ym = btn.dataset.pickYm;
@@ -2722,11 +2929,11 @@ function openReportPickerModal(mode) {
     });
   });
   dialog.onclick = (e) => {
-    if (e.target === dialog) closeModal();
+    if (e.target === dialog) closeModal(false);
   };
   dialog.oncancel = (e) => {
     e.preventDefault();
-    closeModal();
+    closeModal(false);
   };
   if (!dialog.open) dialog.showModal();
   requestAnimationFrame(() => dialog.classList.add('open'));
@@ -3015,13 +3222,17 @@ function renderStats() {
     `;
   };
 
-  const closeCategoryModal = () => {
+  const closeCategoryModal = (immediate = false) => {
     const dialog = $('cat-drill-dialog');
     if (dialog && dialog.open) {
       dialog.classList.remove('open');
-      setTimeout(() => {
-        if (dialog.open) dialog.close();
-      }, 170);
+      if (immediate) {
+        dialog.close();
+      } else {
+        setTimeout(() => {
+          if (dialog.open) dialog.close();
+        }, 220);
+      }
     }
     if (state.selectedDonutCat) {
       state.selectedDonutCat = null;
@@ -3079,7 +3290,8 @@ function renderStats() {
       </div>
     `;
 
-    dialog.querySelector('#cat-modal-close')?.addEventListener('click', closeCategoryModal);
+    dialog.querySelector('#cat-modal-close')?.addEventListener('click', () => closeCategoryModal(false));
+    bindSheetDragDismiss(dialog, closeCategoryModal);
     dialog.querySelectorAll('[data-cat-date]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const dt = btn.dataset.catDate;
@@ -3090,11 +3302,11 @@ function renderStats() {
       });
     });
     dialog.onclick = (e) => {
-      if (e.target === dialog) closeCategoryModal();
+      if (e.target === dialog) closeCategoryModal(false);
     };
     dialog.oncancel = (e) => {
       e.preventDefault();
-      closeCategoryModal();
+      closeCategoryModal(false);
     };
 
     if (!dialog.open) dialog.showModal();
@@ -3311,22 +3523,31 @@ function renderStats() {
       </div>
     `;
 
-    const closeModal = () => {
-      dialog.classList.remove('open');
-      if (dialog.open) dialog.close();
+    const closeModal = (immediate = false) => {
+      if (dialog.open) {
+        dialog.classList.remove('open');
+        if (immediate) {
+          dialog.close();
+        } else {
+          setTimeout(() => {
+            if (dialog.open) dialog.close();
+          }, 220);
+        }
+      }
     };
-    dialog.querySelector('#project-modal-close')?.addEventListener('click', closeModal);
+    dialog.querySelector('#project-modal-close')?.addEventListener('click', () => closeModal(false));
+    bindSheetDragDismiss(dialog, closeModal);
     dialog.onclick = (e) => {
-      if (e.target === dialog) closeModal();
+      if (e.target === dialog) closeModal(false);
     };
     dialog.oncancel = (e) => {
       e.preventDefault();
-      closeModal();
+      closeModal(false);
     };
     dialog.querySelectorAll('.proj-tl-item').forEach((item) => {
       item.addEventListener('click', () => {
         const dt = item.dataset.projDate;
-        closeModal();
+        closeModal(true);
         if (dt) openDay(dt);
       });
     });
@@ -3408,7 +3629,8 @@ function renderStats() {
     </section>
 
     <!-- 3. 3-Tab Segmented Capsule Switcher: Data Stats vs Growth Skill Tree vs Projects -->
-    <div class="stats-seg" role="tablist" aria-label="回顾维度切换">
+    <div class="stats-seg" style="--seg-idx:${{ data: 0, skills: 1, projects: 2 }[state.statsTab] ?? 0}" role="tablist" aria-label="回顾维度切换">
+      <span class="seg-thumb" aria-hidden="true"></span>
       <button type="button" class="stats-seg-btn ${state.statsTab === 'data' ? 'active' : ''}" data-stats-tab="data" role="tab" aria-selected="${state.statsTab === 'data'}">数据统计</button>
       <button type="button" class="stats-seg-btn ${state.statsTab === 'skills' ? 'active' : ''}" data-stats-tab="skills" role="tab" aria-selected="${state.statsTab === 'skills'}">成长技能树</button>
       <button type="button" class="stats-seg-btn ${state.statsTab === 'projects' ? 'active' : ''}" data-stats-tab="projects" role="tab" aria-selected="${state.statsTab === 'projects'}">项目集</button>
@@ -3468,11 +3690,15 @@ function renderStats() {
     </div>
   `;
 
+  const statsTabIdxMap = { data: 0, skills: 1, projects: 2 };
+  const statsSegEl = canvas.querySelector('.stats-seg');
   canvas.querySelectorAll('.stats-seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const next = btn.dataset.statsTab || 'data';
       if (state.statsTab === next) return;
       state.statsTab = next;
+      haptic(6);
+      statsSegEl?.style.setProperty('--seg-idx', String(statsTabIdxMap[next] ?? 0));
       canvas.querySelectorAll('.stats-seg-btn').forEach((b) => {
         const act = b.dataset.statsTab === next;
         b.classList.toggle('active', act);
@@ -3784,6 +4010,10 @@ function switchView(
   document.querySelectorAll('.nav-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.view === viewName);
   });
+  const navIdxMap = { feed: 0, calendar: 1, ai: 2, stats: 3 };
+  if (Object.prototype.hasOwnProperty.call(navIdxMap, viewName)) {
+    $('bottom-bar')?.style.setProperty('--nav-idx', String(navIdxMap[viewName]));
+  }
   if (viewName === 'calendar') {
     renderBookshelfArea();
   } else if (viewName === 'ai') {
@@ -3817,17 +4047,55 @@ function applyTheme(theme) {
   }
 }
 
+function toggleThemeWithRipple(nextTheme, triggerEl) {
+  haptic(10);
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (reduceMotion || typeof document.startViewTransition !== 'function') {
+    applyTheme(nextTheme);
+    return;
+  }
+  const rect = triggerEl?.getBoundingClientRect?.();
+  const x = rect && rect.width ? rect.left + rect.width / 2 : window.innerWidth - 60;
+  const y = rect && rect.height ? rect.top + rect.height / 2 : 28;
+  const maxR = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+
+  try {
+    const vt = document.startViewTransition(() => applyTheme(nextTheme));
+    vt.ready
+      .then(() => {
+        document.documentElement.animate(
+          {
+            clipPath: [
+              `circle(0px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`,
+              `circle(${maxR.toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`,
+            ],
+          },
+          {
+            duration: 400,
+            easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
+            pseudoElement: '::view-transition-new(root)',
+          }
+        );
+      })
+      .catch(() => {});
+  } catch {
+    applyTheme(nextTheme);
+  }
+}
+
 function initEvents() {
   document.querySelectorAll('.nav-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       // Tapping 日历 tab while inside an opened book returns to Calendar main page
       if (btn.dataset.view === 'calendar' && state.activeView === 'calendar' && state.openBookYm) {
+        haptic(7);
         saveCurrentScroll();
         state.openBookYm = null;
         renderBookshelfArea();
         restoreViewScroll('calendar', null);
         return;
       }
+      if (btn.dataset.view !== state.activeView) haptic(7);
       switchView(btn.dataset.view);
     });
   });
@@ -3880,10 +4148,10 @@ function initEvents() {
   applyTheme(savedTheme);
   $('btn-theme').addEventListener('click', () => {
     const cur = document.documentElement.getAttribute('data-theme') || 'light';
-    applyTheme(cur === 'dark' ? 'light' : 'dark');
+    toggleThemeWithRipple(cur === 'dark' ? 'light' : 'dark', $('btn-theme'));
   });
   $('toggle-dark-mode').addEventListener('change', (e) => {
-    applyTheme(e.target.checked ? 'dark' : 'light');
+    toggleThemeWithRipple(e.target.checked ? 'dark' : 'light', e.target.closest('.ios-switch') || e.target);
   });
 
   $('btn-refresh').addEventListener('click', async () => {
