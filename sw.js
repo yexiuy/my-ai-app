@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-ai-diary-rize-v75';
+const CACHE_NAME = 'my-ai-diary-rize-v76';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,22 @@ const SHELL_ASSETS = [
   './icon-192.png',
   './icon-512.png',
   './assets/avatar-gemini.webp',
+  './assets/skills/env_cli.webp',
+  './assets/skills/mcp_proto.webp',
+  './assets/skills/skill_mem.webp',
+  './assets/skills/multi_agent.webp',
+  './assets/skills/asin_research.webp',
+  './assets/skills/wipo_brand.webp',
+  './assets/skills/tiktok_trend.webp',
+  './assets/skills/auto_radar.webp',
+  './assets/skills/excel_clean.webp',
+  './assets/skills/bitable_sync.webp',
+  './assets/skills/bi_dashboard.webp',
+  './assets/skills/stream_arch.webp',
+  './assets/skills/doc_visual.webp',
+  './assets/skills/web_game.webp',
+  './assets/skills/pwa_ship.webp',
+  './assets/skills/ai_native.webp',
 ];
 
 self.addEventListener('install', (event) => {

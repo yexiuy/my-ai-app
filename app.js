@@ -1174,27 +1174,18 @@ function getThemeCharts() {
   };
 }
 
-function renderSkillIconSvg(nodeId, size = 19) {
-  const paths = {
-    env_cli: '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>',
-    mcp_proto: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
-    skill_mem: '<path d="M12 2a7 7 0 0 0-7 7c0 2.6 1.5 4.8 3.6 6 .4.3.7.8.7 1.3V18h5.4v-1.7c0-.5.3-1 .7-1.3C17.5 13.8 19 11.6 19 9a7 7 0 0 0-7-7Z"/><line x1="9.5" y1="21" x2="14.5" y2="21"/>',
-    multi_agent: '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M10.7 7.2 6.3 15.8M13.3 7.2l4.4 8.6M7.5 18h9"/>',
-    asin_research: '<polygon points="6 3 18 3 22 9 12 21 2 9 6 3"/><line x1="2" y1="9" x2="22" y2="9"/>',
-    wipo_brand: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
-    tiktok_trend: '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
-    auto_radar: '<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4"/><path d="M7.8 16.2a6 6 0 0 1 0-8.4"/><path d="M19.1 4.9a10 10 0 0 1 0 14.2"/><path d="M4.9 19.1a10 10 0 0 1 0-14.2"/>',
-    excel_clean: '<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>',
-    bitable_sync: '<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/>',
-    bi_dashboard: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
-    stream_arch: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
-    doc_visual: '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/>',
-    web_game: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
-    pwa_ship: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><line x1="12" y1="18" x2="12.01" y2="18"/>',
-    ai_native: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/>',
-  };
-  const body = paths[nodeId] || '<circle cx="12" cy="12" r="5"/>';
-  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const SKILL_ICON_IDS = new Set([
+  'env_cli', 'mcp_proto', 'skill_mem', 'multi_agent',
+  'asin_research', 'wipo_brand', 'tiktok_trend', 'auto_radar',
+  'excel_clean', 'bitable_sync', 'bi_dashboard', 'stream_arch',
+  'doc_visual', 'web_game', 'pwa_ship', 'ai_native',
+]);
+
+function renderSkillIconImg(nodeId, size = 34, cls = 'sk-orb-img') {
+  if (SKILL_ICON_IDS.has(nodeId)) {
+    return `<img class="${cls}" src="./assets/skills/${escapeHtml(nodeId)}.webp?v=76" width="${size}" height="${size}" decoding="async" alt="" />`;
+  }
+  return `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/></svg>`;
 }
 
 function haptic(ms = 8) {
@@ -3424,7 +3415,7 @@ function renderStats() {
       <div class="sk-inspector" style="${branchStyleOf(n.branchSpec)}">
         <div class="sk-ins-top">
           <div class="sk-ins-title-wrap">
-            <span class="sk-ins-icon">${renderSkillIconSvg(n.id, 18)}</span>
+            <span class="sk-ins-icon">${renderSkillIconImg(n.id, 26, 'sk-ins-img')}</span>
             <div>
               <div class="sk-ins-name">${escapeHtml(n.name)} <span class="sk-ins-branch">${escapeHtml(n.branchName)}</span></div>
               <div class="sk-ins-sub">${
@@ -3477,7 +3468,7 @@ function renderStats() {
               ${stemHtml}
               <button type="button" class="sk-node ${n.unlocked ? 'unlocked' : 'locked'} ${isMax ? 'max' : ''} ${isSel ? 'selected' : ''}" data-sk-id="${escapeHtml(n.id)}" style="${stStyle}">
                 <span class="sk-orb">
-                  <span class="sk-orb-emoji">${renderSkillIconSvg(n.id, 20)}</span>
+                  <span class="sk-orb-emoji">${renderSkillIconImg(n.id, 34, 'sk-orb-img')}</span>
                   <span class="sk-lv-tag ${isMax ? 'max' : ''}">${badgeText}</span>
                 </span>
                 <span class="sk-node-lbl">${escapeHtml(n.name)}</span>

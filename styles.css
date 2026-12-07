@@ -4124,8 +4124,8 @@ body.view-ai-active {
 
 .sk-orb {
   position: relative;
-  width: 46px;
-  height: 46px;
+  width: 50px;
+  height: 50px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -4161,6 +4161,25 @@ body.view-ai-active {
   justify-content: center;
   color: var(--sk-text);
   line-height: 1;
+}
+
+.sk-orb-img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 2px 4px rgba(0, 20, 80, 0.14));
+}
+
+[data-theme="dark"] .sk-orb-img {
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
+}
+
+.sk-ins-img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  display: block;
 }
 
 .sk-lv-tag {
