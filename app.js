@@ -1954,7 +1954,6 @@ async function renderTodayView({ forceRemote = false } = {}) {
     const starred = isDayStarred(entry.date);
     const activeSpan = entry.activeWindow ? String(entry.activeWindow).replace(/\s*-\s*/g, '–') : '';
     const heroDateLine = [formatShortDate(entry.date), entry.weekday || '', activeSpan].filter(Boolean).join(' · ');
-    const moodLabel = entry.mood?.label || '';
     canvas.innerHTML = `
       <div class="today-folder ${strip.posClass}">
         ${strip.html}
@@ -1965,7 +1964,6 @@ async function renderTodayView({ forceRemote = false } = {}) {
               <button type="button" class="hero-star-btn ${starred ? 'starred' : ''}" id="btn-day-star" aria-label="${starred ? '取消星标' : '星标这一天'}" aria-pressed="${starred}">
                 ${renderStarSvg(starred)}
               </button>
-              ${moodLabel ? `<span class="hero-mood">${escapeHtml(moodLabel)}</span>` : ''}
             </div>
           </div>
           <h1 class="hero-title">${escapeHtml(entry.title)}</h1>
