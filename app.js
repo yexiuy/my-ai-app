@@ -1512,6 +1512,23 @@ function renderBlankLifeDayView(dateStr, { isEditing = null, replyStreamingText 
     onChanged: () => renderBlankLifeDayView(dateStr, { isEditing: editing }),
   });
 
+  if (state.swipeEnterDir) {
+    const dir = state.swipeEnterDir;
+    state.swipeEnterDir = 0;
+    const folder = canvas.querySelector('.today-folder');
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (folder && !reduceMotion) {
+      folder.style.transition = 'none';
+      folder.style.opacity = '0.82';
+      folder.style.transform = `translate3d(${dir * 18}px, 0, 0)`;
+      requestAnimationFrame(() => {
+        folder.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease';
+        folder.style.opacity = '1';
+        folder.style.transform = 'translate3d(0, 0, 0)';
+      });
+    }
+  }
+
   const lifeTa = $('life-note-input');
   lifeTa?.addEventListener('focus', () => {
     setNoteEditingMode(true);
@@ -1686,6 +1703,7 @@ async function renderTodayView({ forceRemote = false } = {}) {
         const evTok = ev.tokens && typeof ev.tokens === 'object' ? ev.tokens : null;
         const evTokTotal = Number(evTok?.total || 0);
         const hasExtra =
+          Boolean(ev.summary) ||
           (ev.outcomes && ev.outcomes.length) ||
           (ev.pitfalls && ev.pitfalls.length) ||
           evTokTotal > 0;
@@ -1696,11 +1714,13 @@ async function renderTodayView({ forceRemote = false } = {}) {
         const catText = ev.category ? escapeHtml(ev.category) : '';
         const tokText = evTokTotal > 0 ? escapeHtml(formatTokenStr(evTokTotal)) : '';
         const tokenDetailHtml =
-          evTokTotal > 0
+          evTokTotal > 0 || catText
             ? `<div class="topic-token-detail">
-                <span>Token 消耗：<strong>${escapeHtml(formatTokenStr(evTokTotal))}</strong></span>
-                ${evTok.input ? `<span>输入 ${escapeHtml(formatTokenStr(evTok.input))}</span>` : ''}
-                ${evTok.output ? `<span>· 输出 ${escapeHtml(formatTokenStr(evTok.output))}</span>` : ''}
+                ${catText ? `<span>${catText}</span>` : ''}
+                ${catText && evTokTotal > 0 ? `<span>·</span>` : ''}
+                ${evTokTotal > 0 ? `<span>Token 消耗：<strong>${escapeHtml(formatTokenStr(evTokTotal))}</strong></span>` : ''}
+                ${evTok?.input ? `<span>输入 ${escapeHtml(formatTokenStr(evTok.input))}</span>` : ''}
+                ${evTok?.output ? `<span>· 输出 ${escapeHtml(formatTokenStr(evTok.output))}</span>` : ''}
               </div>`
             : '';
 
@@ -1709,30 +1729,23 @@ async function renderTodayView({ forceRemote = false } = {}) {
             <div class="topic-body">
               <div class="topic-title-line">
                 <h3 class="topic-title">${escapeHtml(ev.title)}${isWip ? '<span class="topic-wip-dot" title="进行中"></span>' : ''}</h3>
-                <div class="topic-right-meta">
-                  ${modelMarksHtml}
-                </div>
               </div>
-              <p class="topic-desc">${escapeHtml(ev.summary || '')}</p>
-              ${
-                catText || tokText || hasExtra
-                  ? `<div class="topic-editorial-foot">
-                      <span class="topic-ed-cat">${catText}</span>
-                      <span class="topic-ed-right">
-                        ${tokText ? `<span class="topic-ed-tok">${tokText}</span>` : ''}
-                        ${
-                          hasExtra
-                            ? `<svg class="topic-ed-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>`
-                            : ''
-                        }
-                      </span>
-                    </div>`
-                  : ''
-              }
+              <div class="topic-editorial-foot">
+                <div class="topic-right-meta">${modelMarksHtml}</div>
+                <span class="topic-ed-right">
+                  ${tokText ? `<span class="topic-ed-tok">${tokText}</span>` : ''}
+                  ${
+                    hasExtra
+                      ? `<svg class="topic-ed-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>`
+                      : ''
+                  }
+                </span>
+              </div>
               ${
                 hasExtra
                   ? `<div class="topic-extra-accordion">
                       <div class="topic-extra">
+                        ${ev.summary ? `<p class="topic-desc">${escapeHtml(ev.summary)}</p>` : ''}
                         ${bullets ? `<ul class="topic-bullets">${bullets}</ul>` : ''}
                         ${pitfall ? `<p class="topic-pitfall">踩坑：${escapeHtml(pitfall)}</p>` : ''}
                         ${tokenDetailHtml}
@@ -1782,7 +1795,7 @@ async function renderTodayView({ forceRemote = false } = {}) {
 
       <div class="section-row">
         <span class="section-label">今日事项</span>
-        <span class="section-meta">${events.length} 项 · 轻点看备注</span>
+        <span class="section-meta">${events.length} 项 · 轻点展开详情</span>
       </div>
       <section class="surface-card" id="topics-list">${topicsHtml}</section>
 
@@ -1907,7 +1920,9 @@ function initTodaySwipeGesture() {
     'touchstart',
     (e) => {
       if (e.touches.length !== 1) return;
-      if (e.target.closest('textarea, input, label, button.my-note-edit-btn, .my-note-card, .life-hero-card')) return;
+      const activeEl = document.activeElement;
+      if (activeEl && activeEl.matches('textarea, input') && e.target.closest('textarea, input')) return;
+      if (e.target.closest('label, button.my-note-edit-btn, .life-mood-row')) return;
       const t = e.touches[0];
       // Leave 28px safe margin on both edges so system swipe-back never conflicts
       if (t.clientX < 28 || t.clientX > window.innerWidth - 28) return;

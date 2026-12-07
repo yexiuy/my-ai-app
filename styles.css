@@ -388,7 +388,8 @@ body.note-editing .main-content {
 .today-canvas {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 13px;
+  min-height: calc(100dvh - 140px);
   touch-action: pan-y;
 }
 
@@ -417,7 +418,7 @@ body.note-editing .main-content {
 .date-pill {
   position: relative;
   min-width: 0;
-  padding: 9px 2px 11px;
+  padding: 7px 2px 9px;
   border-radius: 16px 16px 0 0;
   border: none;
   background: transparent;
@@ -445,7 +446,7 @@ body.note-editing .main-content {
   background: var(--hero-grad-1);
   color: var(--hero-ink);
   margin-bottom: -1px;
-  padding-bottom: 12px;
+  padding-bottom: 10px;
 }
 
 .date-pill.active:not(:first-child)::before {
@@ -559,13 +560,13 @@ body.note-editing .main-content {
   border-top-right-radius: 0;
 }
 
-/* 1. Seamless Connected Hero Card (Mint Emerald #5BE4AC + Obsidian Ink) */
+/* 1. Seamless Connected Hero Card (Compact Proportions) */
 .hero-card {
   background: linear-gradient(180deg, var(--hero-grad-1) 0%, var(--hero-grad-2) 66%, var(--hero-grad-3) 100%);
   border: none;
   color: var(--hero-ink);
   border-radius: var(--r-lg);
-  padding: 20px 20px 18px;
+  padding: 14px 18px 13px;
   box-shadow: none;
   position: relative;
   z-index: 1;
@@ -584,7 +585,7 @@ body.note-editing .main-content {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 7px;
 }
 
 .hero-top-right {
@@ -660,11 +661,11 @@ body.note-editing .main-content {
 }
 
 .hero-title {
-  margin: 0 0 14px;
-  font-size: var(--fs-xl);
+  margin: 0 0 10px;
+  font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.015em;
-  line-height: 1.36;
+  line-height: 1.32;
   color: var(--hero-ink);
 }
 
@@ -673,8 +674,8 @@ body.note-editing .main-content {
   background: transparent;
   border: none;
   border-radius: 0;
-  padding: 2px 0 0;
-  margin-top: 12px;
+  padding: 0;
+  margin-top: 8px;
 }
 
 [data-theme="dark"] .curve-box {
@@ -685,7 +686,7 @@ body.note-editing .main-content {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
   font-size: var(--fs-xs);
   color: var(--hero-ink-muted);
 }
@@ -698,7 +699,7 @@ body.note-editing .main-content {
 
 .curve-svg {
   width: 100%;
-  height: 52px;
+  height: 36px;
   display: block;
   overflow: visible;
 }
@@ -706,7 +707,7 @@ body.note-editing .main-content {
 .curve-axis {
   display: flex;
   justify-content: space-between;
-  margin-top: 3px;
+  margin-top: 2px;
   font-size: 10px;
   color: var(--hero-ink-muted);
   font-variant-numeric: tabular-nums;
@@ -715,7 +716,7 @@ body.note-editing .main-content {
 /* 2. Spotlight 3-Column Metrics Fused Directly into Hero (Centered!) */
 .hero-metrics-bar {
   margin-top: 0;
-  padding: 13px 0 2px;
+  padding: 9px 0 2px;
   border-top: 0.5px solid var(--hero-divider);
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -728,11 +729,11 @@ body.note-editing .main-content {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 3px;
+  gap: 2px;
 }
 
 .hero-metric-val {
-  font-size: 24px;
+  font-size: 21px;
   font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.1;
@@ -860,16 +861,20 @@ body.note-editing .main-content {
   overflow: visible;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .topic-row.editorial {
-  padding: 18px 20px;
+  padding: 13px 16px;
   border-radius: var(--r-lg);
   background: var(--surface);
   border: 0.5px solid var(--card-border);
   box-shadow: var(--shadow);
   transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.topic-row.editorial .topic-title-line {
+  margin-bottom: 0;
 }
 
 .topic-row.editorial:active {
@@ -896,7 +901,11 @@ body.note-editing .main-content {
 }
 
 .topic-row.editorial:nth-child(3n + 1) .topic-desc,
-.topic-row.editorial:nth-child(3n + 1) .topic-bullets {
+.topic-row.editorial:nth-child(3n + 1) .topic-extra .topic-desc + .topic-bullets {
+  margin-top: 7px;
+}
+
+.topic-bullets {
   color: #072C40;
 }
 
@@ -928,7 +937,11 @@ body.note-editing .main-content {
 }
 
 .topic-row.editorial:nth-child(3n + 2) .topic-desc,
-.topic-row.editorial:nth-child(3n + 2) .topic-bullets {
+.topic-row.editorial:nth-child(3n + 2) .topic-extra .topic-desc + .topic-bullets {
+  margin-top: 7px;
+}
+
+.topic-bullets {
   color: #1A3361;
 }
 
@@ -963,7 +976,11 @@ body.note-editing .main-content {
 }
 
 .topic-row.editorial:nth-child(3n + 3) .topic-desc,
-.topic-row.editorial:nth-child(3n + 3) .topic-bullets {
+.topic-row.editorial:nth-child(3n + 3) .topic-extra .topic-desc + .topic-bullets {
+  margin-top: 7px;
+}
+
+.topic-bullets {
   color: #233863;
 }
 
@@ -1065,7 +1082,7 @@ body.note-editing .main-content {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 9px;
+  margin-top: 6px;
   font-size: var(--fs-xs);
   line-height: 1.3;
   color: var(--ink-tertiary);
@@ -1175,6 +1192,10 @@ body.note-editing .main-content {
   margin-top: 10px;
   padding-top: 9px;
   border-top: 0.5px solid var(--hairline);
+}
+
+.topic-extra .topic-desc + .topic-bullets {
+  margin-top: 7px;
 }
 
 .topic-bullets {
