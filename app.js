@@ -1098,10 +1098,10 @@ function getThemeCharts() {
       dotActHalo: '#FFCC43',
       donut: ['#5BE4AC', '#61BFF3', '#FFCC43', '#A4B1C4', '#2EC98C', '#38A2E0'],
       skillBranches: {
-        agent: { color: '#02FFFE', text: '#02FFFE', onSolid: '#00081E' },
-        commerce: { color: '#F30606', text: '#FF5252', onSolid: '#FFFFFF' },
-        data: { color: '#AE6ECE', text: '#CC92E8', onSolid: '#00081E' },
-        builder: { color: '#5E8BFF', text: '#86AAFF', onSolid: '#00081E' },
+        agent: { color: '#5BE4AC', text: '#5BE4AC', onSolid: '#0B0F15' },
+        commerce: { color: '#FFCC43', text: '#FFCC43', onSolid: '#0B0F15' },
+        data: { color: '#61BFF3', text: '#61BFF3', onSolid: '#0B0F15' },
+        builder: { color: '#B8A9FF', text: '#C5B8FF', onSolid: '#120E29' },
       },
     };
   }
@@ -3187,7 +3187,7 @@ function renderStats() {
             return `<path d="M 160 2 C 160 18, ${tx} 14, ${tx} 34" fill="none" stroke="${spec.color}" stroke-width="2.3" stroke-opacity="0.82" stroke-linecap="round"/>`;
           })
           .join('')}
-        <circle cx="160" cy="3" r="3.2" fill="${isDarkTheme() ? '#02FFFE' : '#002CB0'}"/>
+        <circle cx="160" cy="3" r="3.2" fill="${isDarkTheme() ? '#5BE4AC' : '#002CB0'}"/>
       </svg>
     `;
 

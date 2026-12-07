@@ -4006,59 +4006,59 @@ body.view-ai-active {
   border: 1px solid color-mix(in srgb, var(--sk-color) 28%, transparent);
 }
 
-[data-theme="dark"] .skill-tree-card .sk-col-head {
-  background: color-mix(in srgb, var(--sk-color) 16%, transparent);
-  color: var(--sk-text, var(--sk-color));
-  box-shadow: none;
-}
-
 [data-theme="dark"] .skill-tree-card {
-  background: #00081E;
-  border: 1px solid rgba(2, 255, 254, 0.24);
-  box-shadow: 0 12px 32px rgba(0, 8, 30, 0.65);
+  background: var(--surface);
+  border: 0.5px solid var(--card-border);
+  box-shadow: var(--shadow);
 }
 
 [data-theme="dark"] .skill-tree-card .chart-title {
-  color: #FFFFFF;
+  color: var(--ink);
 }
 
 [data-theme="dark"] .skill-tree-card .chart-hint-pill {
-  color: #02FFFE;
+  color: var(--accent);
 }
 
 [data-theme="dark"] .skill-tree-card .sk-root-pill {
-  background: rgba(2, 255, 254, 0.09);
-  border-color: rgba(2, 255, 254, 0.24);
-  color: #E2F8FF;
+  background: var(--accent-soft);
+  border-color: rgba(91, 228, 172, 0.28);
+  color: var(--accent);
+}
+
+[data-theme="dark"] .skill-tree-card .sk-col-head {
+  background: var(--sk-color);
+  color: var(--sk-on-solid, #0B0F15);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--sk-color) 24%, transparent);
 }
 
 [data-theme="dark"] .skill-tree-card .sk-orb {
-  background: color-mix(in srgb, var(--sk-color) 14%, #061333);
-  border-color: color-mix(in srgb, var(--sk-color) 72%, transparent);
+  background: color-mix(in srgb, var(--sk-color) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--sk-color) 74%, transparent);
 }
 
 [data-theme="dark"] .skill-tree-card .sk-node.selected .sk-orb {
   box-shadow:
-    0 0 0 3px #00081E,
+    0 0 0 3px var(--surface),
     0 0 0 5px var(--sk-color),
-    0 0 18px color-mix(in srgb, var(--sk-color) 50%, transparent);
+    0 0 18px color-mix(in srgb, var(--sk-color) 42%, transparent);
 }
 
 [data-theme="dark"] .skill-tree-card .sk-lv-tag {
-  background: #061333;
+  background: var(--surface);
 }
 
 [data-theme="dark"] .skill-tree-card .sk-lv-tag.max {
   background: var(--sk-color);
-  color: var(--sk-on-solid, #00081E);
+  color: var(--sk-on-solid, #0B0F15);
 }
 
 [data-theme="dark"] .skill-tree-card .sk-inspector {
-  background: color-mix(in srgb, var(--sk-color) 10%, #040E2A);
-  border-color: color-mix(in srgb, var(--sk-color) 34%, transparent);
+  background: color-mix(in srgb, var(--sk-color) 8%, var(--bg));
+  border-color: color-mix(in srgb, var(--sk-color) 30%, transparent);
 }
 
 [data-theme="dark"] .skill-tree-card .sk-ins-icon,
 [data-theme="dark"] .skill-tree-card .sk-date-chip {
-  background: #07163B;
+  background: var(--surface-muted);
 }
