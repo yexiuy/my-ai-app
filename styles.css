@@ -145,21 +145,33 @@ textarea {
   caret-color: var(--accent);
 }
 
-/* View Transitions API: Circular Ripple Theme Reveal */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
+/* Lightweight Zero-Jank Theme Crossfade (60/120fps on Android mobile GPU) */
+html.theme-fading,
+html.theme-fading body,
+html.theme-fading .topbar,
+html.theme-fading .bottom-bar,
+html.theme-fading .hero-card,
+html.theme-fading .life-hero-card,
+html.theme-fading .surface-card,
+html.theme-fading .topic-row,
+html.theme-fading .circle-btn,
+html.theme-fading .date-pill,
+html.theme-fading .imsg-shell,
+html.theme-fading .imsg-bubble,
+html.theme-fading .memoir-hero,
+html.theme-fading .kpi-box,
+html.theme-fading .proj-card,
+html.theme-fading .stats-seg {
+  transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease !important;
 }
 
-::view-transition-new(root) {
-  z-index: 9999;
+#btn-theme.theme-spin svg {
+  animation: themeIconSpin 280ms var(--ease-out);
 }
 
-html.theme-transitioning *,
-html.theme-transitioning *::before,
-html.theme-transitioning *::after {
-  transition: none !important;
+@keyframes themeIconSpin {
+  0% { transform: scale(0.72) rotate(-55deg); opacity: 0.4; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
 }
 
 html, body {
@@ -247,7 +259,7 @@ textarea:focus-visible {
 body.note-editing .bottom-bar {
   opacity: 0;
   pointer-events: none;
-  transform: translate(-50%, 130%);
+  transform: translate(-50%, 100%);
 }
 
 body.note-editing .main-content {
@@ -261,10 +273,10 @@ body.note-editing .main-content {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding-bottom: calc(76px + var(--safe-bottom));
+  padding-bottom: calc(68px + var(--safe-bottom));
 }
 
-/* Minimal Top Bar */
+/* Minimal Top Bar (Seamless solid canvas at scroll top; frosted glass once scrolled) */
 .topbar {
   position: sticky;
   top: 0;
@@ -272,7 +284,11 @@ body.note-editing .main-content {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: calc(12px + var(--safe-top)) 18px 8px;
+  padding: calc(10px + var(--safe-top)) 18px 8px;
+  background: var(--bg);
+}
+
+.topbar.scrolled {
   background: var(--bar-bg);
   backdrop-filter: saturate(180%) blur(18px);
   -webkit-backdrop-filter: saturate(180%) blur(18px);
@@ -3236,40 +3252,41 @@ body.note-editing .main-content {
   line-height: 1.75;
 }
 
-/* Floating Pill Bottom Bar (iOS 26 Liquid Glass + Translucent Sliding Pill) */
+/* Fixed Docked Bottom Bar (Frosted Glass + Translucent Sliding Pill Inside) */
 .bottom-bar {
   position: fixed;
-  bottom: calc(10px + var(--safe-bottom));
+  bottom: 0;
   left: 50%;
   transform: translateX(-50%);
-  width: calc(100% - 28px);
-  max-width: 432px;
+  width: 100%;
+  max-width: 460px;
   z-index: 30;
+  padding: 6px 12px calc(6px + var(--safe-bottom));
+  border-radius: 0;
+  background: rgba(255, 255, 255, 0.90);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: 0 -4px 18px rgba(0, 44, 176, 0.04);
+  border-top: 0.5px solid var(--hairline);
+  transition: transform 180ms var(--ease-out), opacity 160ms ease;
+}
+
+.bottom-bar-inner {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  padding: 5px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.80);
-  backdrop-filter: saturate(190%) blur(22px);
-  -webkit-backdrop-filter: saturate(190%) blur(22px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 10px 28px rgba(0, 44, 176, 0.11);
-  border: 1px solid rgba(0, 44, 176, 0.11);
-  transition: transform 180ms var(--ease-out), opacity 160ms ease;
 }
 
 .nav-pill-slider {
   position: absolute;
-  top: 5px;
-  bottom: 5px;
-  left: 5px;
-  width: calc((100% - 10px) / 4);
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 25%;
   border-radius: 999px;
   background: rgba(0, 44, 176, 0.085);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
   transform: translate3d(calc(var(--nav-idx, 0) * 100%), 0, 0);
-  transition: transform 320ms var(--ease-drawer);
+  transition: transform 280ms var(--ease-drawer);
   pointer-events: none;
   z-index: 0;
 }
@@ -3277,22 +3294,19 @@ body.note-editing .main-content {
 body.keyboard-open .bottom-bar {
   opacity: 0;
   pointer-events: none;
-  transform: translate(-50%, 130%);
+  transform: translate(-50%, 100%);
 }
 
 [data-theme="dark"] .bottom-bar {
-  background: rgba(18, 22, 30, 0.80);
-  backdrop-filter: saturate(190%) blur(22px);
-  -webkit-backdrop-filter: saturate(190%) blur(22px);
-  border: 0.5px solid rgba(255, 255, 255, 0.12);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 12px 30px rgba(0, 0, 0, 0.48);
+  background: rgba(14, 17, 23, 0.90);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-top: 0.5px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.36);
 }
 
 [data-theme="dark"] .nav-pill-slider {
-  background: rgba(91, 228, 172, 0.15);
-  box-shadow: inset 0 1px 0 rgba(91, 228, 172, 0.18);
+  background: rgba(91, 228, 172, 0.14);
 }
 
 .nav-btn {
@@ -3832,7 +3846,7 @@ body.view-ai-active {
 
 .toast {
   position: fixed;
-  bottom: calc(84px + var(--safe-bottom));
+  bottom: calc(74px + var(--safe-bottom));
   left: 50%;
   transform: translate(-50%, 10px) scale(0.96);
   opacity: 0;

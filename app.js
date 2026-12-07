@@ -3831,8 +3831,9 @@ function syncAiViewport() {
   const topbarH = Math.ceil(document.querySelector('.topbar')?.getBoundingClientRect().height || 54);
   const bottomBarEl = document.querySelector('.bottom-bar');
   const bottomBarH = bottomBarEl ? Math.ceil(bottomBarEl.offsetHeight || 56) : 56;
-  const bottomOffset = bottomBarEl ? parseFloat(getComputedStyle(bottomBarEl).bottom) || 10 : 10;
-  const bottomGap = kbOpen ? 4 : Math.ceil(bottomBarH + bottomOffset + 8);
+  const rawBottom = bottomBarEl ? parseFloat(getComputedStyle(bottomBarEl).bottom) : 0;
+  const bottomOffset = Number.isFinite(rawBottom) ? rawBottom : 0;
+  const bottomGap = kbOpen ? 4 : Math.ceil(bottomBarH + bottomOffset + 2);
 
   let availH = Math.round(vvH - topbarH - bottomGap);
 
@@ -4059,7 +4060,7 @@ function switchView(
   }
 }
 
-let activeThemeTransition = null;
+let themeFadeTimer = null;
 
 function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
@@ -4080,58 +4081,24 @@ function applyTheme(theme) {
   }
 }
 
-function toggleThemeWithRipple(nextTheme, triggerEl) {
-  haptic(10);
-  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  if (reduceMotion || typeof document.startViewTransition !== 'function') {
-    applyTheme(nextTheme);
-    return;
-  }
-  if (activeThemeTransition) {
-    try {
-      activeThemeTransition.skipTransition();
-    } catch {
-      // ignore
-    }
-    activeThemeTransition = null;
-  }
-  const rect = triggerEl?.getBoundingClientRect?.();
-  const x = rect && rect.width ? rect.left + rect.width / 2 : window.innerWidth - 60;
-  const y = rect && rect.height ? rect.top + rect.height / 2 : 28;
-  const maxR = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
-
+function toggleThemeSmooth(nextTheme) {
+  haptic(8);
   const root = document.documentElement;
-  root.classList.add('theme-transitioning');
-  try {
-    const vt = document.startViewTransition(() => applyTheme(nextTheme));
-    activeThemeTransition = vt;
-    vt.ready
-      .then(() => {
-        root.animate(
-          {
-            clipPath: [
-              `circle(0px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`,
-              `circle(${maxR.toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`,
-            ],
-          },
-          {
-            duration: 320,
-            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-            pseudoElement: '::view-transition-new(root)',
-          }
-        );
-      })
-      .catch(() => {});
-    vt.finished
-      .catch(() => {})
-      .finally(() => {
-        if (activeThemeTransition === vt) activeThemeTransition = null;
-        root.classList.remove('theme-transitioning');
-      });
-  } catch {
-    root.classList.remove('theme-transitioning');
-    applyTheme(nextTheme);
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (!reduceMotion) {
+    root.classList.add('theme-fading');
+    clearTimeout(themeFadeTimer);
+    themeFadeTimer = setTimeout(() => {
+      root.classList.remove('theme-fading');
+    }, 240);
+    const themeBtn = $('btn-theme');
+    if (themeBtn) {
+      themeBtn.classList.remove('theme-spin');
+      void themeBtn.offsetWidth;
+      themeBtn.classList.add('theme-spin');
+    }
   }
+  applyTheme(nextTheme);
 }
 
 function initEvents() {
@@ -4199,11 +4166,20 @@ function initEvents() {
   applyTheme(savedTheme);
   $('btn-theme').addEventListener('click', () => {
     const cur = document.documentElement.getAttribute('data-theme') || 'light';
-    toggleThemeWithRipple(cur === 'dark' ? 'light' : 'dark', $('btn-theme'));
+    toggleThemeSmooth(cur === 'dark' ? 'light' : 'dark');
   });
   $('toggle-dark-mode').addEventListener('change', (e) => {
-    toggleThemeWithRipple(e.target.checked ? 'dark' : 'light', e.target.closest('.ios-switch') || e.target);
+    toggleThemeSmooth(e.target.checked ? 'dark' : 'light');
   });
+
+  const topbarEl = document.querySelector('.topbar');
+  if (topbarEl) {
+    const syncTopbarScroll = () => {
+      topbarEl.classList.toggle('scrolled', (window.scrollY || 0) > 4);
+    };
+    window.addEventListener('scroll', syncTopbarScroll, { passive: true });
+    syncTopbarScroll();
+  }
 
   $('btn-refresh').addEventListener('click', async () => {
     if (state.currentDate) state.dayCache.delete(state.currentDate);
