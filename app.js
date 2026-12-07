@@ -1529,7 +1529,7 @@ function renderMyNoteBlock(dateStr, isEditing = false, replyStreamingText = null
           reply
             ? `<div class="note-ai-reply">
                 <div class="note-ai-reply-head">
-                  <img class="note-ai-reply-cat" src="./assets/cats/${monthNum}.webp?v=v3" width="22" height="22" decoding="async" alt="小猫搭档" />
+                  <img class="note-ai-reply-cat" src="./assets/avatar-gemini.webp?v=75" width="22" height="22" decoding="async" alt="搭档头像" />
                   <span>搭档回信</span>
                 </div>
                 <p class="note-ai-reply-text" id="note-ai-reply-text">${escapeHtml(reply)}</p>
@@ -1697,7 +1697,7 @@ function renderBlankLifeDayView(dateStr, { isEditing = null, replyStreamingText 
         reply
           ? `<div class="note-ai-reply">
               <div class="note-ai-reply-head">
-                <img class="note-ai-reply-cat" src="./assets/cats/${monthNum}.webp?v=v3" width="22" height="22" decoding="async" alt="小猫搭档" />
+                <img class="note-ai-reply-cat" src="./assets/avatar-gemini.webp?v=75" width="22" height="22" decoding="async" alt="搭档头像" />
                 <span>搭档回信</span>
               </div>
               <p class="note-ai-reply-text" id="note-ai-reply-text">${escapeHtml(reply)}</p>
@@ -2525,7 +2525,7 @@ function renderOpenedMonthBook(ym) {
   const tok = formatTokens(book.totalTokens);
   const bannerHtml = `
     <div class="book-open-banner">
-      <img class="book-open-cat" src="./assets/cats/${book.month}.webp?v=v3" width="48" height="48" decoding="async" alt="${book.meta.cn}小猫" />
+      <img class="book-open-cat" src="./assets/avatar-gemini.webp?v=75" width="48" height="48" decoding="async" alt="搭档头像" />
       <div>
         <h2 class="book-open-title">${book.year}年${Number(book.month)}月</h2>
         <div class="book-open-stats">${book.days.length} 天 · ${book.totalEvents} 项记录 · ${tok.val}${tok.unit}</div>
@@ -2629,7 +2629,7 @@ function renderAiHub() {
 
   const contactHeaderHtml = `
     <div class="imsg-header">
-      <img class="imsg-avatar" src="./assets/cats/${latestMonth}.webp?v=v3" width="52" height="52" decoding="async" alt="手记搭档" />
+      <img class="imsg-avatar" src="./assets/avatar-gemini.webp?v=75" width="52" height="52" decoding="async" alt="手记搭档" />
       <div class="imsg-meta">${totalDays} 天记忆${hasHistory ? ' · <button type="button" class="imsg-clear-link" id="ai-clear-chat">清空</button>' : ''}</div>
     </div>
   `;
@@ -3648,7 +3648,7 @@ function renderStats() {
     <!-- 1. Pastel Gradient Milestone Banner + Completion Ring -->
     <section class="memoir-hero">
       <div class="memoir-hero-left">
-        <img class="memoir-cat-avatar" src="./assets/cats/${latestMonth}.webp?v=v3" width="52" height="52" decoding="async" alt="本月小猫" />
+        <img class="memoir-cat-avatar" src="./assets/avatar-gemini.webp?v=75" width="52" height="52" decoding="async" alt="搭档头像" />
         <div>
           <div class="memoir-eyebrow">陪伴里程碑${s.firstDate ? ` · 始于 ${formatShortDate(s.firstDate)}` : ''}</div>
           <h2 class="memoir-headline">一起走过 ${companionDays} 天</h2>

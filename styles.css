@@ -1721,8 +1721,9 @@ body.note-editing .main-content {
   height: 48px;
   border-radius: 50%;
   background: #FFFFFF;
-  padding: 2px;
-  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+  padding: 0;
+  border: 1.5px solid var(--card-border);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.10);
   flex-shrink: 0;
   object-fit: cover;
 }
@@ -2477,8 +2478,9 @@ body.note-editing .main-content {
   height: 52px;
   border-radius: 50%;
   background: #FFFFFF;
-  padding: 3px;
-  box-shadow: 0 6px 14px rgba(20, 24, 31, 0.14);
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 6px 14px rgba(20, 24, 31, 0.18);
   flex-shrink: 0;
   object-fit: cover;
 }
@@ -3401,9 +3403,9 @@ body.view-ai-active {
   height: 52px;
   border-radius: 50%;
   background: #FFFFFF;
-  padding: 2px;
+  padding: 0;
   border: 2px solid var(--royal);
-  box-shadow: 0 6px 18px rgba(49, 106, 253, 0.16);
+  box-shadow: 0 6px 18px rgba(49, 106, 253, 0.18);
   object-fit: cover;
 }
 

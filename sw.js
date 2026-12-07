@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-ai-diary-rize-v74';
+const CACHE_NAME = 'my-ai-diary-rize-v75';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const SHELL_ASSETS = [
   './icon.svg',
   './icon-192.png',
   './icon-512.png',
+  './assets/avatar-gemini.webp',
 ];
 
 self.addEventListener('install', (event) => {
