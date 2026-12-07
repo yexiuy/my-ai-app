@@ -1190,6 +1190,10 @@ function renderSkillIconImg(nodeId, size = 34, cls = 'sk-orb-img') {
 
 function haptic(ms = 8) {
   try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.haptic === 'function') {
+      window.AndroidBridge.haptic(ms);
+      return;
+    }
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       navigator.vibrate(ms);
     }
@@ -4011,6 +4015,7 @@ function handleAppBack({ allowExit = false } = {}) {
 }
 
 function initHistoryNavigation() {
+  window.__handleNativeBack = () => handleAppBack({ allowExit: true });
   try {
     history.replaceState({ app: 'my-ai-diary', role: 'exit' }, '');
     history.pushState({ app: 'my-ai-diary', role: 'active' }, '');
@@ -4098,6 +4103,11 @@ function applyTheme(theme) {
   $('toggle-dark-mode').checked = isDark;
   $('theme-color-meta').setAttribute('content', isDark ? '#0A0C0F' : '#FFFFFF');
   $('apple-status-bar-meta')?.setAttribute('content', isDark ? 'black-translucent' : 'default');
+  try {
+    window.AndroidBridge?.setTheme?.(isDark);
+  } catch {
+    // ignore
+  }
   if (state.index) {
     if (state.activeView === 'stats') {
       state.statsThemeDirty = false;

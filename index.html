@@ -18,6 +18,11 @@
         if (m) m.setAttribute('content', dark ? '#0A0C0F' : '#FFFFFF');
         var a = document.getElementById('apple-status-bar-meta');
         if (a) a.setAttribute('content', dark ? 'black-translucent' : 'default');
+        if (window.AndroidBridge && window.AndroidBridge.setTheme) {
+          window.AndroidBridge.setTheme(dark);
+        }
+        if (window.__SAFE_TOP__) document.documentElement.style.setProperty('--safe-top', window.__SAFE_TOP__);
+        if (window.__SAFE_BOTTOM__) document.documentElement.style.setProperty('--safe-bottom', window.__SAFE_BOTTOM__);
       } catch (e) {}
     })();
   </script>
@@ -273,7 +278,7 @@
             <li>之后从桌面全屏打开，没网也能查看已同步的手记。</li>
           </ol>
         </div>
-        <p class="form-note" style="text-align:center;margin-top:16px;opacity:0.65">手记 PWA · v76</p>
+        <p class="form-note" style="text-align:center;margin-top:16px;opacity:0.65">手记 PWA · v77</p>
       </section>
     </main>
 
