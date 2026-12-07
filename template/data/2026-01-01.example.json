@@ -1,0 +1,65 @@
+{
+  "date": "2026-01-01",
+  "weekday": "周四",
+  "title": "搭好专属 AI 手记双仓架构，写下第一篇协作记忆",
+  "mood": {
+    "label": "满电起航"
+  },
+  "activeWindow": "10:15-21:40",
+  "peakHour": "20:00",
+  "hourlyActivity": [
+    0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 3, 5,
+    1, 0, 4, 6, 2, 1,
+    0, 4, 8, 5, 0, 0
+  ],
+  "journal": "今天把个人 AI 手记的前端展示壳和私有数据仓库彻底打通了，顺手把每日索引生成和手机端离线访问都验收了一遍，正式开启自己的数字记忆库。",
+  "highlight": "零服务器跑通双仓隐私架构，手机随时翻看 AI 协作记忆。",
+  "userQuote": "把每天和 AI 一起折腾出来的东西留下来，过半年回头看一定超有成就感。",
+  "tags": ["AI手记", "效率工具", "个人产品"],
+  "stats": {
+    "sessions": 3,
+    "userMessages": 39,
+    "toolCalls": 24,
+    "totalTokens": 1285000
+  },
+  "events": [
+    {
+      "title": "搭建双仓私有 AI 手记并完成首次同步",
+      "category": "项目开发",
+      "status": "已完成",
+      "models": ["Gemini", "Claude"],
+      "project": "my_ai_diary",
+      "tokens": {
+        "input": 920000,
+        "output": 85000,
+        "total": 1005000
+      },
+      "summary": "创建公开前端壳仓库与私有数据仓库，配置 Fine-grained Token 实现手机端读写同步与补记保存。",
+      "outcomes": [
+        "上线 GitHub Pages 并完成手机端首次同步",
+        "跑通每日 JSON 转 index.json 索引脚本"
+      ],
+      "pitfalls": [
+        "私有库 Token 需开启 Contents 读写权限，否则无法在手机端直接保存补记与星标"
+      ]
+    },
+    {
+      "title": "配置 AI 搭档 BYOK 记忆问答",
+      "category": "智能体工程",
+      "status": "已完成",
+      "models": ["GPT"],
+      "project": "my_ai_diary",
+      "tokens": {
+        "input": 240000,
+        "output": 40000,
+        "total": 280000
+      },
+      "summary": "在设置页接入个人大模型 API Key，测试全量记忆检索与月度来信生成。",
+      "outcomes": [
+        "打通流式对话输出与历史日期一键跳转"
+      ],
+      "pitfalls": []
+    }
+  ]
+}
