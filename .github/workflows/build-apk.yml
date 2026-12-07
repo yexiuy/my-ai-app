@@ -1,0 +1,77 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/build-apk.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Generate Release Keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore "$RUNNER_TEMP/shouji-release.jks" \
+            -alias shouji \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass shouji2026 \
+            -keypass shouji2026 \
+            -dname "CN=Shouji, OU=Personal, O=MyAIDiary, L=CN, S=GD, C=CN"
+
+      - name: Build Signed Release APK
+        working-directory: android
+        env:
+          RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/shouji-release.jks
+          RELEASE_KEYSTORE_PASSWORD: shouji2026
+          RELEASE_KEY_ALIAS: shouji
+          RELEASE_KEY_PASSWORD: shouji2026
+        run: gradle assembleRelease --no-daemon
+
+      - name: Rename APK output
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk shouji-app.apk
+          ls -lh shouji-app.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: shouji-app-apk
+          path: shouji-app.apk
+          retention-days: 30
+
+      - name: Publish Direct Download Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: "手记 Android 原生壳 APK (v1.0.0)"
+          body: |
+            极简原生安卓 Edge-to-Edge 沉浸式外壳：
+            - 透明沉浸式状态栏（彻底告别 PWA 顶部 1px 灰线）
+            - 原生深浅色状态栏图标即时联动 & 原生彩虹 Gemini 图标/启动页
+            - 原生系统边缘返回手势 & 相册多图选择支持
+            - 内置热更新直连线上最新版手记 UI，安装一次长期免重装
+          files: shouji-app.apk
+          make_latest: true
