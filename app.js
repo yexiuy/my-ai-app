@@ -3244,6 +3244,127 @@ function renderStats() {
   };
   const companionDays = calcCompanionDays(s.firstDate);
 
+  const projects = Array.isArray(s.projects) ? s.projects : [];
+  const projPalette = isDarkTheme()
+    ? [
+        { color: '#5BE4AC', text: '#5BE4AC', onSolid: '#0B0F15' },
+        { color: '#FFCC43', text: '#FFCC43', onSolid: '#0B0F15' },
+        { color: '#61BFF3', text: '#61BFF3', onSolid: '#0B0F15' },
+        { color: '#B8A9FF', text: '#C5B8FF', onSolid: '#120E29' },
+      ]
+    : [
+        { color: '#002CB0', text: '#002CB0', onSolid: '#FFFFFF' },
+        { color: '#1D6BFF', text: '#1256DB', onSolid: '#FFFFFF' },
+        { color: '#49CFC2', text: '#077A70', onSolid: '#00248F' },
+        { color: '#36B5F5', text: '#0A6EB0', onSolid: '#062952' },
+      ];
+
+  const formatProjRange = (first, latest) => {
+    const f = first ? first.slice(5).replace('-', '.') : '';
+    const l = latest ? latest.slice(5).replace('-', '.') : '';
+    return f && l && f !== l ? `${f} – ${l}` : f || l;
+  };
+
+  const openProjectModal = (proj, pal) => {
+    const dialog = $('project-modal-dialog');
+    if (!dialog || !proj) return;
+    const styleStr = `--proj-color:${pal.color};--proj-text:${pal.text};--proj-on-solid:${pal.onSolid}`;
+    const tokStr = proj.totalTokens > 0 ? ` · ${formatTokenStr(proj.totalTokens)}` : '';
+    const timelineHtml = (proj.milestones || [])
+      .map((m) => {
+        const mModels = Array.isArray(m.models) && m.models.length ? m.models.join(' / ') : 'Gemini';
+        const mTok = m.tokens > 0 ? formatTokenStr(m.tokens) : '';
+        return `
+          <button type="button" class="proj-tl-item" data-proj-date="${escapeHtml(m.date)}">
+            <div class="proj-tl-head">
+              <span class="proj-tl-date">${escapeHtml(formatShortDate(m.date))}</span>
+              <span class="proj-tl-meta">
+                <span>${escapeHtml(mModels)}</span>
+                ${mTok ? `<span>· ${escapeHtml(mTok)}</span>` : ''}
+              </span>
+            </div>
+            <div class="proj-tl-title">${escapeHtml(m.title)}</div>
+            ${m.summary ? `<p class="proj-tl-summary">${escapeHtml(m.summary)}</p>` : ''}
+          </button>
+        `;
+      })
+      .join('');
+
+    dialog.innerHTML = `
+      <div class="cat-modal-sheet" style="${styleStr}">
+        <div class="cat-modal-head">
+          <div class="cat-modal-title-group">
+            <span class="cat-modal-dot" style="background:${pal.color}"></span>
+            <div>
+              <h3 class="cat-modal-title" id="project-modal-title">${escapeHtml(proj.name)}</h3>
+              <div class="cat-modal-sub">${escapeHtml(formatProjRange(proj.firstDate, proj.latestDate))} · ${proj.dayCount} 天 · ${proj.eventCount} 项${escapeHtml(tokStr)}</div>
+            </div>
+          </div>
+          <button type="button" class="cat-modal-close" id="project-modal-close" aria-label="关闭弹窗">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div class="cat-modal-body">
+          ${proj.tagline ? `<p class="proj-modal-tagline">${escapeHtml(proj.tagline)}</p>` : ''}
+          <div class="proj-timeline">${timelineHtml}</div>
+        </div>
+      </div>
+    `;
+
+    const closeModal = () => {
+      dialog.classList.remove('open');
+      if (dialog.open) dialog.close();
+    };
+    dialog.querySelector('#project-modal-close')?.addEventListener('click', closeModal);
+    dialog.onclick = (e) => {
+      if (e.target === dialog) closeModal();
+    };
+    dialog.oncancel = (e) => {
+      e.preventDefault();
+      closeModal();
+    };
+    dialog.querySelectorAll('.proj-tl-item').forEach((item) => {
+      item.addEventListener('click', () => {
+        const dt = item.dataset.projDate;
+        closeModal();
+        if (dt) openDay(dt);
+      });
+    });
+
+    if (!dialog.open) dialog.showModal();
+    requestAnimationFrame(() => dialog.classList.add('open'));
+  };
+
+  const projectsListHtml = projects.length
+    ? projects
+        .map((p, idx) => {
+          const pal = projPalette[idx % projPalette.length];
+          const styleStr = `--proj-color:${pal.color};--proj-text:${pal.text};--proj-on-solid:${pal.onSolid}`;
+          const numStr = String(idx + 1).padStart(2, '0');
+          const tokStr = p.totalTokens > 0 ? formatTokenStr(p.totalTokens) : '';
+          return `
+            <button type="button" class="proj-card" data-proj-idx="${idx}" style="${styleStr}">
+              <div class="proj-card-top">
+                <div class="proj-card-title-wrap">
+                  <span class="proj-num">${numStr}</span>
+                  <h3 class="proj-name">${escapeHtml(p.name)}</h3>
+                </div>
+                <span class="proj-status">${escapeHtml(p.status || '进行中')}</span>
+              </div>
+              <p class="proj-tagline">${escapeHtml(p.tagline || '')}</p>
+              <div class="proj-card-foot">
+                <span class="proj-span">${escapeHtml(formatProjRange(p.firstDate, p.latestDate))}</span>
+                <span class="proj-metrics">
+                  <span>${p.eventCount} 项${tokStr ? ` · ${escapeHtml(tokStr)}` : ''}</span>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </div>
+            </button>
+          `;
+        })
+        .join('')
+    : `<div class="empty-card">点右上角同步最新索引后即可查看项目集</div>`;
+
   const canvas = $('stats-canvas');
   canvas.innerHTML = `
     <!-- 1. Pastel Gradient Milestone Banner + Completion Ring -->
@@ -3286,10 +3407,11 @@ function renderStats() {
       </div>
     </section>
 
-    <!-- 3. 2-Tab Segmented Capsule Switcher: Data Stats vs Growth Skill Tree -->
+    <!-- 3. 3-Tab Segmented Capsule Switcher: Data Stats vs Growth Skill Tree vs Projects -->
     <div class="stats-seg" role="tablist" aria-label="回顾维度切换">
       <button type="button" class="stats-seg-btn ${state.statsTab === 'data' ? 'active' : ''}" data-stats-tab="data" role="tab" aria-selected="${state.statsTab === 'data'}">数据统计</button>
       <button type="button" class="stats-seg-btn ${state.statsTab === 'skills' ? 'active' : ''}" data-stats-tab="skills" role="tab" aria-selected="${state.statsTab === 'skills'}">成长技能树</button>
+      <button type="button" class="stats-seg-btn ${state.statsTab === 'projects' ? 'active' : ''}" data-stats-tab="projects" role="tab" aria-selected="${state.statsTab === 'projects'}">项目集</button>
     </div>
 
     <!-- Tab A: Quantitative Data Statistics -->
@@ -3324,7 +3446,7 @@ function renderStats() {
       </section>
     </div>
 
-    <!-- Tab B: Cyber 4-Branch Skill Tree -->
+    <!-- Tab B: 4-Branch Skill Tree -->
     <div id="stats-panel-skills" class="stats-panel ${state.statsTab === 'skills' ? '' : 'hidden'}">
       <section class="surface-card chart-card skill-tree-card">
         <div class="chart-head">
@@ -3334,6 +3456,15 @@ function renderStats() {
         <div id="skill-tree-stage">${renderSkillTreeColumns(selectedSkillId)}</div>
         <div id="skill-inspector-slot">${renderSkillInspector(selectedSkillId)}</div>
       </section>
+    </div>
+
+    <!-- Tab C: Chronological Projects Catalog -->
+    <div id="stats-panel-projects" class="stats-panel ${state.statsTab === 'projects' ? '' : 'hidden'}">
+      <div class="proj-list-head">
+        <span class="section-label">作品与主线</span>
+        <span class="section-meta">${projects.length} 个项目 · 按起始时间排序</span>
+      </div>
+      <div class="proj-list">${projectsListHtml}</div>
     </div>
   `;
 
@@ -3349,6 +3480,15 @@ function renderStats() {
       });
       $('stats-panel-data')?.classList.toggle('hidden', next !== 'data');
       $('stats-panel-skills')?.classList.toggle('hidden', next !== 'skills');
+      $('stats-panel-projects')?.classList.toggle('hidden', next !== 'projects');
+    });
+  });
+
+  canvas.querySelectorAll('.proj-card').forEach((card) => {
+    card.addEventListener('click', () => {
+      const idx = Number(card.dataset.projIdx);
+      const proj = projects[idx];
+      if (proj) openProjectModal(proj, projPalette[idx % projPalette.length]);
     });
   });
 
