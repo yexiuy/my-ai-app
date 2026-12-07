@@ -592,6 +592,7 @@ body.note-editing .main-content {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
 }
 
 .hero-star-btn {
@@ -634,11 +635,15 @@ body.note-editing .main-content {
 }
 
 .hero-date {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.01em;
   color: var(--hero-ink-sub);
   font-variant-numeric: tabular-nums;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .hero-mood {

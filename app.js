@@ -1133,7 +1133,7 @@ function getThemeCharts() {
   };
 }
 
-function renderActivityCurveSvg(hourly = [], peakHour = null, activeWindow = '') {
+function renderActivityCurveSvg(hourly = [], peakHour = null) {
   const arr = Array.isArray(hourly) && hourly.length === 24 ? hourly : new Array(24).fill(0);
   const maxVal = Math.max(1, ...arr);
   const W = 320;
@@ -1162,12 +1162,11 @@ function renderActivityCurveSvg(hourly = [], peakHour = null, activeWindow = '')
   const gradId = `curveGrad_${Math.random().toString(36).slice(2, 7)}`;
   const lineId = `curveLine_${Math.random().toString(36).slice(2, 7)}`;
   const tc = getThemeCharts();
-  const windowText = activeWindow ? `活跃 ${escapeHtml(activeWindow.replace('-', '–'))}` : '今日活跃曲线';
 
   return `
     <div class="curve-box">
       <div class="curve-head">
-        <span>${windowText}</span>
+        <span>活跃曲线</span>
         <span class="curve-peak">${peakHour ? `高峰 ${escapeHtml(peakHour)}` : '平静的一天'}</span>
       </div>
       <svg class="curve-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
@@ -1438,7 +1437,7 @@ function renderBlankLifeDayView(dateStr, { isEditing = null, replyStreamingText 
   const moodPillsHtml = LIFE_MOODS.map(
     (m, i) => `
       <button type="button" class="life-mood-pill ${m.label === currentMood.label ? 'active' : ''}" data-mood-idx="${i}">
-        ${m.emoji} ${m.label}
+        ${escapeHtml(m.label)}
       </button>
     `
   ).join('');
@@ -1496,7 +1495,7 @@ function renderBlankLifeDayView(dateStr, { isEditing = null, replyStreamingText 
             <button type="button" class="hero-star-btn life-star-btn ${starred ? 'starred' : ''}" id="btn-day-star" aria-label="${starred ? '取消星标' : '星标这一天'}" aria-pressed="${starred}">
               ${renderStarSvg(starred)}
             </button>
-            <span class="life-mood-badge">${escapeHtml(currentMood.emoji)} ${escapeHtml(currentMood.label)}</span>
+            <span class="life-mood-badge">${escapeHtml(currentMood.label)}</span>
           </div>
         </div>
         ${bodyHtml}
@@ -1548,7 +1547,7 @@ function renderBlankLifeDayView(dateStr, { isEditing = null, replyStreamingText 
       selectedMood = LIFE_MOODS[idx] || LIFE_MOODS[1];
       canvas.querySelectorAll('.life-mood-pill').forEach((b) => b.classList.toggle('active', b === btn));
       const badge = canvas.querySelector('.life-mood-badge');
-      if (badge) badge.textContent = `${selectedMood.emoji} ${selectedMood.label}`;
+      if (badge) badge.textContent = selectedMood.label;
     });
   });
 
@@ -1761,17 +1760,20 @@ async function renderTodayView({ forceRemote = false } = {}) {
 
     const strip = getDateStripInfo();
     const starred = isDayStarred(entry.date);
+    const activeSpan = entry.activeWindow ? String(entry.activeWindow).replace(/\s*-\s*/g, '–') : '';
+    const heroDateLine = [formatShortDate(entry.date), entry.weekday || '', activeSpan].filter(Boolean).join(' · ');
+    const moodLabel = entry.mood?.label || '';
     canvas.innerHTML = `
       <div class="today-folder ${strip.posClass}">
         ${strip.html}
         <section class="hero-card">
           <div class="hero-top">
-            <span class="hero-date">${escapeHtml(formatShortDate(entry.date))} · ${escapeHtml(entry.weekday || '')}</span>
+            <span class="hero-date">${escapeHtml(heroDateLine)}</span>
             <div class="hero-top-right">
               <button type="button" class="hero-star-btn ${starred ? 'starred' : ''}" id="btn-day-star" aria-label="${starred ? '取消星标' : '星标这一天'}" aria-pressed="${starred}">
                 ${renderStarSvg(starred)}
               </button>
-              <span class="hero-mood">${escapeHtml(entry.mood?.emoji || '✨')} ${escapeHtml(entry.mood?.label || '')}</span>
+              ${moodLabel ? `<span class="hero-mood">${escapeHtml(moodLabel)}</span>` : ''}
             </div>
           </div>
           <h1 class="hero-title">${escapeHtml(entry.title)}</h1>
@@ -1789,7 +1791,7 @@ async function renderTodayView({ forceRemote = false } = {}) {
               <div class="hero-metric-lbl">完成事项</div>
             </div>
           </div>
-          ${renderActivityCurveSvg(entry.hourlyActivity, entry.peakHour, entry.activeWindow)}
+          ${renderActivityCurveSvg(entry.hourlyActivity, entry.peakHour)}
         </section>
       </div>
 
