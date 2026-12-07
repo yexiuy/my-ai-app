@@ -3882,59 +3882,60 @@ body.view-ai-active {
 
 .ai-wave-tile.t-gemini {
   background: #FFFFFF;
+  border-color: rgba(15, 23, 42, 0.08);
   animation-delay: 0s;
 }
 .ai-wave-tile.t-gemini svg { animation-delay: 0s; }
 
 .ai-wave-tile.t-claude {
-  background: #FBF2EC;
-  color: #D97757;
-  border-color: rgba(217, 119, 87, 0.18);
+  background: #D97757;
+  color: #FFFFFF;
+  border-color: transparent;
   animation-delay: 0.28s;
 }
 .ai-wave-tile.t-claude svg { animation-delay: 0.28s; }
 
 .ai-wave-tile.t-gpt {
-  background: #EDFBF6;
-  color: #10A37F;
-  border-color: rgba(16, 163, 127, 0.18);
+  background: #FFFFFF;
+  color: #0D0D0D;
+  border-color: rgba(15, 23, 42, 0.08);
   animation-delay: 0.56s;
 }
 .ai-wave-tile.t-gpt svg { animation-delay: 0.56s; }
 
 .ai-wave-tile.t-grok {
-  background: #F3F4F6;
-  color: #0F1419;
-  border-color: rgba(15, 20, 25, 0.12);
+  background: #050505;
+  color: #EFEFEF;
+  border-color: transparent;
   animation-delay: 0.84s;
 }
 .ai-wave-tile.t-grok svg { animation-delay: 0.84s; }
 
 [data-theme="dark"] .ai-wave-tile {
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.48);
 }
 
 [data-theme="dark"] .ai-wave-tile.t-gemini {
-  background: #171C26;
-  border-color: rgba(255, 255, 255, 0.10);
+  background: #FFFFFF;
+  border-color: transparent;
 }
 
 [data-theme="dark"] .ai-wave-tile.t-claude {
-  background: #231915;
-  color: #E58767;
-  border-color: rgba(217, 119, 87, 0.26);
+  background: #D97757;
+  color: #FFFFFF;
+  border-color: transparent;
 }
 
 [data-theme="dark"] .ai-wave-tile.t-gpt {
-  background: #11241F;
-  color: #19C398;
-  border-color: rgba(16, 163, 127, 0.28);
+  background: #FFFFFF;
+  color: #0D0D0D;
+  border-color: transparent;
 }
 
 [data-theme="dark"] .ai-wave-tile.t-grok {
-  background: #1B202A;
-  color: #FFFFFF;
-  border-color: rgba(255, 255, 255, 0.14);
+  background: #08090C;
+  color: #F3F4F6;
+  border-color: rgba(255, 255, 255, 0.18);
 }
 
 @keyframes aiWaveHop {
