@@ -981,6 +981,57 @@ async function onIndexLoaded() {
   }
 }
 
+function renderAiWaveLoader(label = '正在加载今日手记…', compact = false) {
+  const uid = Math.random().toString(36).slice(2, 6);
+  return `
+    <div class="ai-wave-loader ${compact ? 'compact' : ''}" role="status" aria-live="polite">
+      <div class="ai-wave-row" aria-hidden="true">
+        <div class="ai-wave-tile t-gemini">
+          <svg viewBox="0 0 64 64" width="26" height="26">
+            <defs>
+              <clipPath id="ld-gc-${uid}"><path d="M32 6 C35.8 22.8 41.2 28.2 58 32 C41.2 35.8 35.8 41.2 32 58 C28.2 41.2 22.8 35.8 6 32 C22.8 28.2 28.2 22.8 32 6 Z"/></clipPath>
+              <linearGradient id="ld-gs-${uid}" x1="0.22" y1="0.06" x2="0.22" y2="0.94">
+                <stop offset="0%" stop-color="#EA4335"/><stop offset="28%" stop-color="#F76424"/><stop offset="50%" stop-color="#FBBC04"/><stop offset="74%" stop-color="#48B849"/><stop offset="100%" stop-color="#1EA84C"/>
+              </linearGradient>
+              <radialGradient id="ld-gb-${uid}" cx="0.74" cy="0.52" r="0.54">
+                <stop offset="0%" stop-color="#3186FF"/><stop offset="52%" stop-color="#3B82F6" stop-opacity="0.95"/><stop offset="100%" stop-color="#4285F4" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <g clip-path="url(#ld-gc-${uid})">
+              <rect x="6" y="6" width="52" height="52" fill="url(#ld-gs-${uid})"/>
+              <rect x="6" y="6" width="52" height="52" fill="url(#ld-gb-${uid})"/>
+            </g>
+          </svg>
+        </div>
+        <div class="ai-wave-tile t-claude">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+            <line x1="12" y1="2.2" x2="12" y2="8.2"/><line x1="12" y1="15.8" x2="12" y2="21.8"/>
+            <line x1="2.2" y1="12" x2="8.2" y2="12"/><line x1="15.8" y1="12" x2="21.8" y2="12"/>
+            <line x1="5.1" y1="5.1" x2="9.2" y2="9.2"/><line x1="14.8" y1="14.8" x2="18.9" y2="18.9"/>
+            <line x1="18.9" y1="5.1" x2="14.8" y2="9.2"/><line x1="9.2" y1="14.8" x2="5.1" y2="18.9"/>
+          </svg>
+        </div>
+        <div class="ai-wave-tile t-gpt">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+            <circle cx="12" cy="7.2" r="3.6"/><circle cx="16.15" cy="9.6" r="3.6"/><circle cx="16.15" cy="14.4" r="3.6"/>
+            <circle cx="12" cy="16.8" r="3.6"/><circle cx="7.85" cy="14.4" r="3.6"/><circle cx="7.85" cy="9.6" r="3.6"/>
+          </svg>
+        </div>
+        <div class="ai-wave-tile t-grok">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M18.3 8.2A7.6 7.6 0 1 0 19.6 12c0-1.1-.22-2.15-.62-3.1"/>
+            <line x1="6.4" y1="17.8" x2="19.2" y2="4.6" stroke-width="2.4"/>
+          </svg>
+        </div>
+      </div>
+      <div class="ai-wave-meta">
+        <div class="ai-wave-bar"><div class="ai-wave-fill"></div></div>
+        <div class="ai-wave-label">${escapeHtml(label)}</div>
+      </div>
+    </div>
+  `;
+}
+
 function renderUnconfigured() {
   $('today-canvas').innerHTML = `
     <div class="empty-card">
@@ -1875,7 +1926,7 @@ async function renderTodayView({ forceRemote = false } = {}) {
   if (reqId !== todayRenderSeq) return;
 
   if (!entry) {
-    canvas.innerHTML = `${renderDateStripHtml()}<div class="empty-card">正在加载 ${escapeHtml(formatShortDate(targetDate))}…</div>`;
+    canvas.innerHTML = `${renderDateStripHtml()}${renderAiWaveLoader(`正在加载 ${formatShortDate(targetDate)}…`, true)}`;
     bindDateStripEvents();
   }
 

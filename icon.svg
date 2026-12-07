@@ -1,13 +1,46 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="120" fill="#1E2530"/>
-  <rect x="116" y="100" width="280" height="312" rx="40" fill="#FFFFFF"/>
-  <rect x="156" y="156" width="132" height="18" rx="9" fill="#1E2530"/>
-  <rect x="156" y="198" width="196" height="12" rx="6" fill="#CBD5E1"/>
-  <rect x="156" y="232" width="164" height="12" rx="6" fill="#E2E8F0"/>
-  <circle cx="176" cy="316" r="16" fill="#E6F4F1"/>
-  <circle cx="256" cy="316" r="16" fill="#EEF2FF"/>
-  <circle cx="336" cy="316" r="16" fill="#FEF3C7"/>
-  <circle cx="176" cy="316" r="6" fill="#2A9D8F"/>
-  <circle cx="256" cy="316" r="6" fill="#4F46E5"/>
-  <circle cx="336" cy="316" r="6" fill="#D97706"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <clipPath id="gem-star-clip">
+      <path d="M 256 76 C 282 192, 320 230, 436 256 C 320 282, 282 320, 256 436 C 230 320, 192 282, 76 256 C 192 230, 230 192, 256 76 Z"/>
+    </clipPath>
+    <!-- Crisp Red -> Orange -> Yellow -> Green vertical rainbow sweep on the left/top/bottom -->
+    <linearGradient id="g-spectrum" x1="0.22" y1="0.06" x2="0.22" y2="0.94">
+      <stop offset="0%" stop-color="#EA4335"/>
+      <stop offset="28%" stop-color="#F76424"/>
+      <stop offset="50%" stop-color="#FBBC04"/>
+      <stop offset="74%" stop-color="#48B849"/>
+      <stop offset="100%" stop-color="#1EA84C"/>
+    </linearGradient>
+    <!-- Vivid Google Blue sweeping smoothly from the right & center -->
+    <radialGradient id="g-blue-sweep" cx="0.74" cy="0.52" r="0.54">
+      <stop offset="0%" stop-color="#3186FF"/>
+      <stop offset="48%" stop-color="#3B82F6" stop-opacity="0.96"/>
+      <stop offset="76%" stop-color="#4285F4" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#4285F4" stop-opacity="0"/>
+    </radialGradient>
+    <!-- Extra crisp red/yellow/green tip accents -->
+    <radialGradient id="g-red-tip" cx="0.48" cy="0.14" r="0.32">
+      <stop offset="0%" stop-color="#FF3B30"/>
+      <stop offset="65%" stop-color="#EA4335" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#EA4335" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="g-yellow-tip" cx="0.14" cy="0.50" r="0.30">
+      <stop offset="0%" stop-color="#FFC400"/>
+      <stop offset="65%" stop-color="#FBBC04" stop-opacity="0.82"/>
+      <stop offset="100%" stop-color="#FBBC04" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="g-green-tip" cx="0.48" cy="0.86" r="0.32">
+      <stop offset="0%" stop-color="#1EBD55"/>
+      <stop offset="65%" stop-color="#34A853" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#34A853" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="#FFFFFF"/>
+  <g clip-path="url(#gem-star-clip)">
+    <rect x="76" y="76" width="360" height="360" fill="url(#g-spectrum)"/>
+    <rect x="76" y="76" width="360" height="360" fill="url(#g-blue-sweep)"/>
+    <rect x="76" y="76" width="360" height="360" fill="url(#g-red-tip)"/>
+    <rect x="76" y="76" width="360" height="360" fill="url(#g-yellow-tip)"/>
+    <rect x="76" y="76" width="360" height="360" fill="url(#g-green-tip)"/>
+  </g>
 </svg>

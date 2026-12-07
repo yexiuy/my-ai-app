@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-ai-diary-rize-v72';
+const CACHE_NAME = 'my-ai-diary-rize-v73';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,8 @@ const SHELL_ASSETS = [
   './storage.js',
   './manifest.json',
   './icon.svg',
+  './icon-192.png',
+  './icon-512.png',
 ];
 
 self.addEventListener('install', (event) => {
